@@ -2782,6 +2782,7 @@ window.drawWeaponIcon=function(cv,id){
     skillCdQi=0; skillCdSlam=0; skillUiRemain=0; skillUiMax=1; skillTapLast=-9; skillHoldT=0; skillHoldFired=false;
     syncSkillUI();
     ghosts=[]; dustRings=[]; atkBuf=0; rollFxT=0;
+    equipAt=-9; weaponFadeStart=-9; wasRolling=false; /* 武器动画时间戳随 time 一起清零：旧值残留会让新关 time-旧戳为负，抬手公式把武器甩到头顶旋转下降（第二关起头顶悬浮武器的根源） */
     foeWaves=[]; projectiles=[]; foeMarkers=[]; boss=null; bossSpawned=false;
     drops=[]; banner=null; bannerQ=[]; regenAcc=0; nearDrop=null; openDrop=null; bossEndKind=null; bossEndT=0; syncPickupPrompt(true);
     eliteBudget= (levelAffix&&levelAffix.id==='golden')? 2 : 1+(Math.random()<0.5?1:0); eliteSpawned=0; waveCount=0;
@@ -3358,7 +3359,7 @@ window.drawWeaponIcon=function(cv,id){
     }
     player.hp-=dmg;
     if(tryRewind()){ syncHUD(); return; } /* 时间回溯碎片：受伤自动回溯（金身/护盾完全挡下时不触发） */
-    player.ifr=1.0; player.vx=(player.x<fromX?-1:1)*220; player.vy=-160*sky.grav;
+    player.ifr=1.0; player.hurtAt=time; player.vx=(player.x<fromX?-1:1)*220; player.vy=-160*sky.grav;
     if(mutStack('burst')>0 && mutBurstCd<=0 && player.hp>0){ /* 受击爆发突变：震退+重创周围敌人 */
       mutBurstCd=4;
       var bdmg=30*mutStack('burst');
@@ -3388,6 +3389,7 @@ window.drawWeaponIcon=function(cv,id){
   }
   function killEnemy(e){
     e.dead=true; kills++; statKills++; streak++; streakT=3;
+    spawnDeathGhost(e); /* 死亡消散：精灵剪影上飘放大淡出，不再瞬间消失 */
     if(mutStack('killheal')>0 && !player.dead && player.hp>0){ /* 汲魂突变：击杀回血 */
       var kh=3*mutStack('killheal');
       player.hp=Math.min(maxHp(),player.hp+kh);
@@ -3812,7 +3814,7 @@ window.drawWeaponIcon=function(cv,id){
     if(e.hp<=0){ killEnemy(e); return true; }
     if(directHit && (kind==='g0'||kind==='g1'||kind==='g2'||kind==='g3'||kind==='g4'||kind==='air'||kind==='roll')
         && mutStack('shadowmut')>0 && Math.random()<Math.min(0.45,0.15*mutStack('shadowmut'))){ /* 影分身突变：概率同步补一击 */
-      ghosts.push({x:p.x-p.face*34,feet:p.y,f:p.face,t:0,c:C.purple2});
+      ghosts.push({x:p.x-p.face*34,feet:p.y,f:p.face,t:0,c:C.purple2,row:SPR.hero.rows.attack,frame:2});
       dmgNum(e.x,e.y-e.h-24,'影分身!',true,false);
       burstDir(e.x,e.y-e.h/2,dirx,-0.2,[C.purple2,C.mirror,'#FFFFFF'],8,210);
       if(hitEnemy(e, Math.max(1,Math.round(d*0.6/(atkMul()*weaponDmgMul()))), 1, 'shadowmut', cfg)) return true;
@@ -4411,8 +4413,8 @@ window.drawWeaponIcon=function(cv,id){
     if(p.whirlT>0 && !p.dead){
       p.whirlT-=dt; p.whirlTick-=dt;
       p.atkKind='g1'; p.atkDur=0.9; p.atkT=Math.max(p.atkT,0.2);
-      if(p.rollT<=0 && Math.random()<0.85){ var wa=Math.random()*6.283; /* 翻滚中隐藏旋风武器粒子 */
-        parts.push({x:p.x+Math.cos(wa)*86,y:p.y-30+Math.sin(wa)*30,vx:-Math.sin(wa)*220,vy:Math.cos(wa)*60,life:0.26,t:0,c:Math.random()<0.5?'#B388FF':'#EDE6FF',s:5}); }
+      if(p.rollT<=0 && Math.random()<0.85){ var wa=Math.random()*6.283; /* 旋风粒子只在腰侧地面高度飘，不绕头顶成环 */
+        parts.push({x:p.x+Math.cos(wa)*86,y:p.y-12+Math.sin(wa)*9,vx:-Math.sin(wa)*220,vy:Math.cos(wa)*24,life:0.26,t:0,c:Math.random()<0.5?'#B388FF':'#EDE6FF',s:5}); }
       if(p.whirlTick<=0){
         p.whirlTick=0.18;
         var wHit=false, wKill=false, wBoss=false;
@@ -4488,9 +4490,16 @@ window.drawWeaponIcon=function(cv,id){
     if(p.rollT>0){
       rollFxT-=dt;
       if(rollFxT<=0){ rollFxT=0.045;
-        ghosts.push({x:p.x,feet:p.y,f:p.face,t:0});
+        ghosts.push({x:p.x,feet:p.y,f:p.face,t:0,row:SPR.hero.rows.roll,frame:Math.min(3,Math.floor((0.34-p.rollT)/0.34*4))});
         parts.push({x:p.x-p.face*10,y:p.y-2,vx:-p.face*(30+Math.random()*45),vy:-18-Math.random()*30,life:0.3,t:0,c:Math.random()>0.5?C.stone4:C.bone,s:3});
       }
+    }
+    /* 重武器攻击爆发段残影拖尾：出招最快的一段留剪影，速度感拉满（双刃太快不留，免糊成一团） */
+    p.ghostT=(p.ghostT||0)-dt;
+    if(p.atkT>0 && p.rollT<=0 && p.ghostT<=0 && (weaponId==='ember'||weaponId==='scythe'||weaponId==='fist')){
+      var gsw=1-p.atkT/p.atkDur;
+      if(gsw>0.28 && gsw<0.78){ p.ghostT=0.055;
+        ghosts.push({x:p.x,feet:p.y,f:p.face,t:0,life:0.22,row:SPR.hero.rows.attack,frame:gsw<0.55?1:2}); }
     }
     /* 跳跃 */
     if(p.ground) p.coyote=0.1; else p.coyote-=dt;
@@ -4499,7 +4508,7 @@ window.drawWeaponIcon=function(cv,id){
       if(p.coyote>0||p.jumps>0){
         var dbl=p.coyote<=0;
         if(dbl) p.jumps--; else p.jumps=1;
-        p.vy= (inWaterY(p.y)? -612 : -472)*sky.grav; p.ground=false; p.coyote=0; /* 水中浮力跳更高；重力反转时朝天花板跳 */
+        p.vy= (inWaterY(p.y)? -612 : -472)*sky.grav; p.ground=false; p.coyote=0; p.jumpAt=time; /* 水中浮力跳更高；重力反转时朝天花板跳 */
         if(dbl){ /* 二段跳：更高音 + 环形气浪 + 向上粒子 */
           sfxJump(true);
           dustRings.push({x:p.x,y:p.y,t:0,life:0.32,maxR:38,c:C.teal2});
@@ -4597,7 +4606,7 @@ window.drawWeaponIcon=function(cv,id){
       });
     }
     if(p.ground && !wasGround){
-      p.jumps=2;
+      p.jumps=2; p.landAt=time; p.landPow=Math.max(0.35,Math.min(1.15,vyImpact/620)); /* 落地挤压强度随坠速 */
       if(p._emberChop){ p._emberChop=false; dustRings.push({x:p.x+p.face*40,y:p.y,t:0,life:0.3,maxR:38,c:C.ember2}); burst(p.x+p.face*36,p.y-4,[C.ember2,C.gold,C.stone4],8,150); shake=Math.max(shake,4); }
       if(p._scytheChop){ p._scytheChop=false; dustRings.push({x:p.x+p.face*48,y:p.y,t:0,life:0.38,maxR:62,c:'#B388FF'}); burst(p.x+p.face*44,p.y-4,['#B388FF','#EDE6FF',C.stone4],10,170); shake=Math.max(shake,5); sfxLand(true); }
       if(p.slamPhase>0){ p.slamPhase=0; slamImpact(); } /* 跳劈冲击落地：双向大冲击波结算 */
@@ -4774,7 +4783,7 @@ window.drawWeaponIcon=function(cv,id){
     shockwaves.forEach(function(sw){ sw.t+=dt; });
     shockwaves=shockwaves.filter(function(sw){ return sw.t<0.38; });
     ghosts.forEach(function(g){ g.t+=dt; });
-    ghosts=ghosts.filter(function(g){ return g.t<0.26; });
+    ghosts=ghosts.filter(function(g){ return g.t<(g.life||0.26); });
     dustRings.forEach(function(r){ r.t+=dt; });
     dustRings=dustRings.filter(function(r){ return r.t<r.life; });
     /* 粒子 / 伤害数字 / 细胞 */
@@ -5736,10 +5745,15 @@ window.drawWeaponIcon=function(cv,id){
   })();
   /* 画一帧精灵：cx=锚点横坐标，baseY=脚底基线，k=显示缩放（图集为 2 倍图，k≈0.5），
      flip=朝左翻转，tint=0 原图/1 闪白/2 闪红/3 紫影，sy=纵向压扁系数 */
-  function drawSpr(sh,row,frame,cx,baseY,k,flip,tint,sy){
+  function drawSpr(sh,row,frame,cx,baseY,k,flip,tint,sy,pose){
     if(!sh.ready) return false;
     var dw=sh.cellW*k, dh=sh.cellH*k*(sy||1);
     ctx.save();
+    if(pose){ /* 程序化补间姿态：绕脚底锚点（pivY 可抬到身体中心，如翻滚）平移/旋转/挤压拉伸 */
+      var py=baseY+(pose.pivY||0);
+      ctx.translate(cx+(pose.dx||0),py+(pose.dy||0)); ctx.rotate(pose.rot||0);
+      ctx.scale(pose.sx||1,pose.sy||1); ctx.translate(-cx,-py);
+    }
     if(flip){ ctx.translate(cx,0); ctx.scale(-1,1); ctx.translate(-cx,0); }
     ctx.imageSmoothingEnabled=true;
     ctx.drawImage(tint? sh.tints[tint] : sh.img,
@@ -5750,7 +5764,90 @@ window.drawWeaponIcon=function(cv,id){
     return true;
   }
   function sprTint(flash,blink){ return flash? 1 : 0; }
-  /* 主角精灵帧选择：与攻击进度/翻滚/跑动相位同步，判定与武器轨迹不变 */
+  /* ============ 程序化补间动画（死亡细胞式 pose-to-pose + 中间补间） ============
+     AI 图集每行只有 2~6 个关键姿势，流畅感靠连续补间补齐：
+     ①整身姿态（前倾/起伏/挤压拉伸/位移）每帧按状态曲线插值，武器与身体同变换不脱手；
+     ②步态相位绑定位移距离（主角 p.run 随摇杆幅度、怪物按 e.x/步幅），移速变动画跟着变，
+       停下自动停步，不再定格跳帧；③攻击进度经 atkEase 重映射：前摇慢蓄、爆发快出、后摇收稳。 */
+  function clamp01(v){ return v<0?0:(v>1?1:v); }
+  function smooth01(v){ v=clamp01(v); return v*v*(3-2*v); }
+  function easeOut01(v){ v=clamp01(v); return 1-(1-v)*(1-v)*(1-v); }
+  function keyLerp(keys,t){ /* 关键帧曲线：段间 smoothstep，关键点处速度归零（蓄势停顿/爆发后收稳） */
+    if(t<=keys[0][0]) return keys[0][1];
+    for(var i=1;i<keys.length;i++){
+      if(t<=keys[i][0]){
+        var a=keys[i-1], b=keys[i], u=smooth01((t-a[0])/((b[0]-a[0])||1));
+        return a[1]+(b[1]-a[1])*u;
+      }
+    }
+    return keys[keys.length-1][1];
+  }
+  function atkEase(sw){ /* 前摇占 30% 时间只走 16% 行程，爆发段冲到 80%，后摇缓收 */
+    return keyLerp([[0,0],[0.30,0.16],[0.55,0.80],[0.82,0.94],[1,1]],clamp01(sw));
+  }
+  function tremble(e,amp,prog){ return Math.sin(time*46+(e.phase||0)*7)*amp*prog*prog; } /* 前摇末段抖动蓄力 */
+  /* 刃口扫掠残影：半透明弧带严格贴合手持武器的刃尖轨迹（同枢轴同半径同角度），
+     是武器本体的运动模糊，绝不另成一圈悬浮在头顶旋转的第二把武器 */
+  function bladeSmear(cx,cy,rx,ry,tip,trail,cols,alpha,width){
+    ctx.save(); ctx.translate(cx,cy); ctx.scale(1,ry/rx); ctx.lineCap='round';
+    ctx.globalAlpha=alpha*0.45; ctx.strokeStyle=cols[0]; ctx.lineWidth=width*1.7;
+    ctx.beginPath(); ctx.arc(0,0,rx,tip-trail,tip); ctx.stroke();
+    ctx.globalAlpha=alpha; ctx.strokeStyle=cols[1]; ctx.lineWidth=width;
+    ctx.beginPath(); ctx.arc(0,0,rx,tip-trail*0.82,tip); ctx.stroke();
+    ctx.globalAlpha=alpha*0.85; ctx.strokeStyle='#FFFFFF'; ctx.lineWidth=Math.max(2,width*0.32);
+    ctx.beginPath(); ctx.arc(0,0,rx+width*0.42,tip-trail*0.55,tip); ctx.stroke(); /* 刃口亮线贴刃尖 */
+    ctx.restore(); ctx.globalAlpha=1;
+  }
+  function gaitPhase(e,stride){ return e.x*6.2832/stride+(e.phase||0); } /* 步态相位=位移/步幅，速度同步 */
+  function frameAt(ph,n){ var f=Math.floor(ph/6.2832*n)%n; return f<0? f+n : f; }
+  /* 主角整身姿态：在 drawPlayer 的朝向翻转空间内应用（dx 正=朝前，dy 负=离地），
+     精灵+武器+刀光一起动，握柄永不脱手；判定/位移不变 */
+  function playerPose(p){
+    var pose={dx:0,dy:0,rot:0,sx:1,sy:1,pivY:0};
+    var spdK=Math.min(1,Math.abs(p.vx)/268);
+    if(p.rollT>0){ /* 翻滚：整团连续滚转（帧间旋转补间）+ 起落挤压，不再四帧跳切 */
+      var rp=clamp01(1-p.rollT/0.34);
+      pose.rot=rp*5.6; pose.pivY=-24;
+      pose.dy=-Math.sin(rp*Math.PI)*3;
+      var sqEnd=Math.pow(Math.cos(rp*Math.PI),2);
+      pose.sy=1-0.07*sqEnd; pose.sx=1+0.05*sqEnd;
+    }else if(p.atkT>0){ /* 攻击：后仰蓄势→前压爆发→跟进→收招回正，幅度随武器重量 */
+      var sw=clamp01((p.atkDur-p.atkT)/p.atkDur);
+      var amp={ember:1,scythe:1.12,venom:0.55,moss:0.72,fist:0.62}[weaponId]||1;
+      pose.rot=amp*keyLerp([[0,0],[0.30,-0.075],[0.55,0.175],[0.82,0.10],[1,0]],sw);
+      pose.dx =amp*keyLerp([[0,0],[0.30,-3.5],[0.55,7.5],[0.82,4],[1,0]],sw);
+      pose.dy =amp*keyLerp([[0,0],[0.30,2.2],[0.55,-2.2],[0.82,0],[1,0]],sw);
+      pose.sy =1+amp*keyLerp([[0,0],[0.30,-0.065],[0.55,0.035],[0.82,-0.02],[1,0]],sw);
+      pose.sx =1+amp*keyLerp([[0,0],[0.30,0.045],[0.55,0.03],[0.82,0.01],[1,0]],sw);
+      if(!p.ground) pose.rot+=0.06; /* 空中出招再压一点身 */
+    }else if(p.hurtAt && time-p.hurtAt<0.4){ /* 受击：后仰+挤压，弹簧衰减回正 */
+      var hk=Math.exp(-(time-p.hurtAt)*7);
+      pose.rot=-0.17*hk; pose.dx=-5*hk; pose.sy=1-0.07*hk; pose.sx=1+0.05*hk;
+    }else if(!p.ground){ /* 空中：随竖直速度拉伸、随水平速度倾身，升降姿态连续过渡 */
+      var vyK=p.vy*sky.grav, stretch=Math.min(0.13,Math.abs(vyK)/2600);
+      if(p.jumpAt && time-p.jumpAt<0.18) stretch+=0.07*(1-(time-p.jumpAt)/0.18); /* 起跳蹬伸 */
+      pose.sy=1+stretch; pose.sx=1-stretch*0.55;
+      pose.rot=Math.max(-0.12,Math.min(0.16,p.vx*p.face/1400))+(vyK<0?-0.05:0.07)*Math.min(1,Math.abs(vyK)/500);
+    }else if(Math.abs(p.vx)>10){ /* 跑动：前倾随速、双起伏、落脚挤压、重心左右微摆，相位=p.run（随摇杆幅度） */
+      var ph=p.run, bob=Math.abs(Math.sin(ph)), foot=Math.pow(Math.cos(ph),2);
+      pose.dy=-bob*(2.2+1.7*spdK);
+      pose.rot=0.05+0.075*spdK+Math.sin(ph)*0.02;
+      pose.sy=1-0.05*foot*(0.5+spdK)+0.02*bob;
+      pose.sx=1+0.035*foot;
+      pose.dx=Math.sin(ph*2)*1.3;
+    }else{ /* 待机：呼吸起伏（纵向胀缩+微升降）+ 重心慢摆，火焰帧与呼吸错相 */
+      var br=Math.sin(time*2.3);
+      pose.sy=1+0.02*br; pose.sx=1-0.012*br;
+      pose.dy=-0.8*(br*0.5+0.5);
+      pose.rot=Math.sin(time*1.15)*0.015;
+    }
+    if(p.ground && p.landAt && time-p.landAt<0.42 && p.rollT<=0){ /* 落地挤压弹簧：压扁→回弹→收稳 */
+      var lt=time-p.landAt, ls=(p.landPow||0.5)*Math.exp(-lt*9)*Math.cos(lt*20);
+      pose.sy-=0.11*ls; pose.sx+=0.08*ls;
+    }
+    return pose;
+  }
+  /* 主角精灵帧选择：关键姿势帧 + playerPose 连续补间，判定不变 */
   function drawPlayerSprite(p,x,feet){
     if(!SPR.hero.ready) return false;
     var row, frame, cx=x;
@@ -5761,15 +5858,17 @@ window.drawWeaponIcon=function(cv,id){
       var sw=Math.max(0,Math.min(1,(p.atkDur-p.atkT)/p.atkDur));
       row=SPR.hero.rows.attack;
       frame= sw<0.30? 0 : (sw<0.55? 1 : (sw<0.82? 2 : 3)); /* 蓄势→爆发→跟进→收招，与判定同步 */
-      cx=x+Math.sin(sw*Math.PI)*5;
+      cx=x+Math.sin(atkEase(sw)*Math.PI)*5;
     }else if(p.ifr>0.35){
       row=SPR.hero.rows.hurt; frame=Math.floor(time*10)%2;
     }else if(!p.ground){
-      row=SPR.hero.rows.air; frame= (p.vy*sky.grav<0)? 0 : 1;
+      row=SPR.hero.rows.air; frame= (p.vy*sky.grav<-60)? 0 : 1; /* 上升收腿→顶点后伸腿下落 */
+    }else if(p.landAt && time-p.landAt<0.10 && Math.abs(p.vx)<=10){
+      row=SPR.hero.rows.crouch; frame=0; /* 落地瞬间蹲身卸力，随后呼吸站起 */
     }else if(Math.abs(p.vx)>10){
-      row=SPR.hero.rows.run; frame=Math.floor(p.run*0.955)%6;
+      row=SPR.hero.rows.run; frame=Math.floor(p.run*0.955)%6; /* 6 帧/步态周期，与起伏相位锁定 */
     }else{
-      row=SPR.hero.rows.idle; frame=[0,1,2,3,2,1][Math.floor(time*4)%6];
+      row=SPR.hero.rows.idle; frame=[0,1,2,3,2,1][Math.floor(time*5)%6];
     }
     return drawSpr(SPR.hero,row,frame,cx,feet,0.5,false,0);
   }
@@ -5778,43 +5877,169 @@ window.drawWeaponIcon=function(cv,id){
     var tint=sprTint(flash,blink);
     function bang(topY,big){ if(windup){ var w=big?6:4,h=big?15:10;
       R(x-w/2,topY,w,h,C.red2); R(x-w/2,topY+h+3,w,w,C.red2); } }
-    function draw(sh,row,frame,cx,baseY,k,flip,sy){
-      var ok=drawSpr(sh,row,frame,cx,baseY,k,flip,tint,sy);
+    function draw(sh,row,frame,cx,baseY,k,flip,sy,pose){
+      var ok=drawSpr(sh,row,frame,cx,baseY,k,flip,tint,sy,pose);
       if(ok && blink && !flash){ ctx.globalAlpha=0.55; /* 前摇闪红：红色剪影叠加，保留细节可读 */
-        drawSpr(sh,row,frame,cx,baseY,k,flip,2,sy); ctx.globalAlpha=1; }
+        drawSpr(sh,row,frame,cx,baseY,k,flip,2,sy,pose); ctx.globalAlpha=1; }
       return ok;
     }
     var faceP= player.x>e.x? 1 : -1;
-    if(e.type==='walker' && SPR.mon.ready){
-      var fr= windup? 0 : Math.floor(time*5+e.phase)%4;
-      draw(SPR.mon,0,fr,x,feet,0.5,faceP<0); bang(feet-72); return true;
+    /* 每种怪一套步态+出招补间：追击时步态相位绑定位移（gaitPhase），
+       前摇后仰蓄力+末段抖动、爆发前扑拉伸、后摇垂头喘息，姿态在状态间连续衔接 */
+    if(e.type==='walker' && SPR.mon.ready){ /* 腐尸狱卒：拖步摇晃的蹒跚步态 */
+      var poseW={dx:0,dy:0,rot:0,sx:1,sy:1}, frW;
+      if(e.state==='windup'||e.state==='windup_charge'){
+        var prW=easeOut01(e.t/(e.state==='windup_charge'?0.85:0.65+(e.elite?0.15:0)));
+        poseW.dx=faceP*-4.5*prW+tremble(e,1.4,prW); poseW.dy=-2*prW;
+        poseW.rot=faceP*-0.14*prW; poseW.sy=1+0.05*prW; poseW.sx=1+0.03*prW; frW=0;
+      }else if(e.state==='attack'||e.state==='charge'){
+        var prW2=clamp01(e.t/(e.state==='charge'?0.38:0.18)), lungeW=easeOut01(prW2);
+        poseW.dx=faceP*(e.state==='charge'?10:15)*lungeW; poseW.dy=-3*Math.sin(prW2*Math.PI);
+        poseW.rot=faceP*0.24*lungeW; poseW.sx=1+0.07*Math.sin(prW2*Math.PI); poseW.sy=1-0.05*Math.sin(prW2*Math.PI); frW=2;
+      }else if(e.state==='recover'){
+        var prW3=smooth01(e.t/0.8);
+        poseW.dx=faceP*7*(1-prW3); poseW.rot=faceP*0.24*(1-prW3)+Math.sin(time*3+e.phase)*0.02;
+        poseW.sy=0.94+0.06*prW3+0.015*Math.sin(time*4.4+e.phase); frW=1;
+      }else{
+        var phW=gaitPhase(e,74);
+        poseW.dy=-Math.abs(Math.sin(phW))*2.4;
+        poseW.rot=faceP*0.06+Math.sin(phW)*0.06; /* 左右摇晃拖步 */
+        poseW.sy=1-0.04*Math.pow(Math.cos(phW),2)+0.012*Math.sin(time*2.6+e.phase);
+        poseW.sx=1+0.025*Math.pow(Math.cos(phW),2);
+        frW=frameAt(phW,4);
+      }
+      draw(SPR.mon,0,frW,x,feet,0.5,faceP<0,1,poseW); bang(feet-72+poseW.dy); return true;
     }
-    if(e.type==='crawler' && SPR.mon.ready){
-      var fr2= windup? 0 : Math.floor(time*9+e.phase)%4;
-      draw(SPR.mon,1,fr2,x,feet,0.5,faceP<0,windup?0.82:1); bang(feet-52); return true;
+    if(e.type==='crawler' && SPR.mon.ready){ /* 爬行者：贴地疾窜，伏身压缩→扑咬拉伸 */
+      var poseC={dx:0,dy:0,rot:0,sx:1,sy:1}, frC;
+      if(e.state==='windup'||e.state==='windup_charge'){
+        var prC=easeOut01(e.t/(e.state==='windup_charge'?0.85:0.65+(e.elite?0.15:0)));
+        poseC.dx=faceP*-7*prC+tremble(e,1.8,prC); poseC.rot=faceP*-0.08*prC;
+        poseC.sy=1-0.24*prC; poseC.sx=1+0.11*prC; frC=0;
+      }else if(e.state==='attack'||e.state==='charge'){
+        var prC2=clamp01(e.t/(e.state==='charge'?0.38:0.18)), pounceC=easeOut01(prC2);
+        poseC.dx=faceP*20*pounceC; poseC.dy=-7*Math.sin(prC2*Math.PI);
+        poseC.rot=faceP*0.16*Math.sin(prC2*Math.PI);
+        poseC.sx=1+0.13*Math.sin(prC2*Math.PI); poseC.sy=1-0.09*Math.sin(prC2*Math.PI); frC=2;
+      }else if(e.state==='recover'){
+        var prC3=smooth01(e.t/0.8);
+        poseC.dx=faceP*9*(1-prC3); poseC.rot=faceP*0.08*(1-prC3);
+        poseC.sy=0.90+0.10*prC3+0.02*Math.sin(time*6+e.phase); poseC.sx=1.05-0.05*prC3; frC=1;
+      }else{
+        var phC=gaitPhase(e,68);
+        poseC.dy=-Math.abs(Math.sin(phC))*1.9;
+        poseC.rot=faceP*0.03+Math.sin(phC*2)*0.05; /* 脊背起伏窜动 */
+        poseC.sy=1+0.05*Math.sin(phC*2); poseC.sx=1-0.03*Math.sin(phC*2);
+        frC=frameAt(phC,4);
+      }
+      draw(SPR.mon,1,frC,x,feet,0.5,faceP<0,1,poseC); bang(feet-52+poseC.dy); return true;
     }
-    if(e.type==='bat' && SPR.mon.ready){
+    if(e.type==='bat' && SPR.mon.ready){ /* 蝙蝠动作原本就好，保持不变 */
       var fr3=Math.floor(time*(windup?16:10)+e.phase)%4;
       draw(SPR.mon,2,fr3,x,e.y+30,0.5,faceP<0); bang(e.y-34); return true;
     }
-    if(e.type==='spitter' && SPR.mon.ready){
-      var fr4= windup? 1 : (e.state==='attack'? 2 : [0,0,3,3][Math.floor(time*2.4+e.phase)%4]);
-      draw(SPR.mon,3,fr4,x,feet,0.5,faceP<0); bang(feet-70); return true;
+    if(e.type==='spitter' && SPR.mon.ready){ /* 毒囊喷吐者：蹦跳移动、毒囊呼吸、鼓囊→喷吐后坐 */
+      var poseS={dx:0,dy:0,rot:0,sx:1,sy:1}, frS;
+      if(e.state==='windup'||e.state==='windup_triple'){
+        var prS=easeOut01(e.t/(e.state==='windup_triple'?0.9:0.85+(e.elite?0.15:0)));
+        poseS.dx=faceP*-4*prS+tremble(e,1.6,prS); poseS.rot=faceP*-0.10*prS;
+        poseS.sx=1+0.13*prS; poseS.sy=1+0.10*prS; frS=1; /* 鼓囊胀大 */
+      }else if(e.state==='attack'){
+        var prS2=clamp01(e.t/0.2);
+        poseS.dx=faceP*-9*easeOut01(prS2); poseS.rot=faceP*0.13*easeOut01(prS2);
+        poseS.sy=1-0.10*Math.sin(prS2*Math.PI); poseS.sx=1+0.06*Math.sin(prS2*Math.PI); frS=2;
+      }else if(e.state==='recover'){
+        var prS3=smooth01(e.t/0.9);
+        poseS.dx=faceP*-4*(1-prS3); poseS.rot=faceP*0.06*(1-prS3);
+        poseS.sy=0.94+0.06*prS3+0.025*Math.sin(time*5+e.phase); /* 喷后瘪囊急喘 */
+        poseS.sx=1.04-0.04*prS3; frS=0;
+      }else{
+        var adxS=Math.abs(player.x-e.x);
+        if(adxS>300||adxS<190){ /* 蹦跳赶路：腾空拉伸、落地压扁，相位绑定位移 */
+          var phS=gaitPhase(e,64), hopS=Math.sin(phS);
+          poseS.dy=-Math.max(0,hopS)*8;
+          poseS.sy=hopS>0? 1+0.07*hopS : 1+0.10*hopS;
+          poseS.sx=hopS>0? 1-0.04*hopS : 1-0.07*hopS;
+          poseS.rot=faceP*0.04+Math.cos(phS)*0.035;
+          frS=hopS>0.25? 3:0;
+        }else{ /* 原地毒囊呼吸 */
+          var brS=Math.sin(time*2.6+e.phase);
+          poseS.sy=1+0.038*brS; poseS.sx=1-0.022*brS;
+          poseS.dy=-0.9*(brS*0.5+0.5); poseS.rot=Math.sin(time*1.3+e.phase)*0.02;
+          frS=brS>0? 3:0;
+        }
+      }
+      draw(SPR.mon,3,frS,x,feet,0.5,faceP<0,1,poseS); bang(feet-70+poseS.dy); return true;
     }
-    if(e.type==='shield' && SPR.mon.ready){
-      var fd=e.face||1, shShake= e.blockT>0? Math.round(Math.sin(time*70)*2) : 0;
-      var fr5= windup? 3 : (e.blockT>0? 2 : [0,1,0,1][Math.floor(time*4.5+e.phase)%4]);
-      draw(SPR.mon,4,fr5,x+shShake,feet,0.5,fd<0); bang(feet-80); return true;
+    if(e.type==='shield' && SPR.mon.ready){ /* 烬甲卫：沉重踏步、举盾格挡回震、举锤后仰→踏步砸下 */
+      var fd=e.face||1, poseH={dx:0,dy:0,rot:0,sx:1,sy:1}, frH;
+      if(e.state==='windup'||e.state==='windup_charge'){
+        var prH=easeOut01(e.t/(e.state==='windup_charge'?0.85:0.65+(e.elite?0.15:0)));
+        poseH.dx=fd*-4*prH+tremble(e,1.1,prH); poseH.dy=-3*prH;
+        poseH.rot=fd*-0.11*prH; poseH.sy=1+0.045*prH; frH=3;
+      }else if(e.state==='attack'||e.state==='charge'){
+        var prH2=clamp01(e.t/(e.state==='charge'?0.38:0.18)), stepH=easeOut01(prH2);
+        poseH.dx=fd*14*stepH; poseH.dy=-2*Math.sin(prH2*Math.PI);
+        poseH.rot=fd*0.17*stepH; poseH.sy=1-0.06*Math.sin(prH2*Math.PI); poseH.sx=1+0.05*Math.sin(prH2*Math.PI); frH=3;
+      }else if(e.state==='recover'){
+        var prH3=smooth01(e.t/0.8);
+        poseH.dx=fd*6*(1-prH3); poseH.rot=fd*0.15*(1-prH3);
+        poseH.sy=0.95+0.05*prH3+0.012*Math.sin(time*3.6+e.phase); frH=2;
+      }else if(e.blockT>0){ /* 格挡：盾面回震+整身受力下沉 */
+        var blk=Math.min(1,e.blockT*5);
+        poseH.dx=Math.sin(time*70)*2*blk-fd*2*blk;
+        poseH.sy=1-0.055*blk; poseH.sx=1+0.04*blk; poseH.rot=fd*-0.05*blk; frH=2;
+      }else{
+        var phH=gaitPhase(e,92);
+        poseH.dy=-Math.abs(Math.sin(phH))*2.7;
+        poseH.rot=fd*0.045+Math.sin(phH)*0.032;
+        poseH.sy=1-0.055*Math.pow(Math.cos(phH),2)+0.01*Math.sin(time*2.2+e.phase);
+        poseH.sx=1+0.035*Math.pow(Math.cos(phH),2);
+        frH=frameAt(phH,2);
+      }
+      draw(SPR.mon,4,frH,x,feet,0.5,fd<0,1,poseH); bang(feet-80+poseH.dy); return true;
     }
     if(e.type==='boss' && e.bossKind==='warden' && SPR.boss.ready){
       var fW=faceP;
       if(e.state==='breath'||e.state==='windup_hammer'||e.state==='windup_breath') fW=e.atkDir||fW;
-      var fr6=0;
-      if(e.state==='windup_hammer'||e.state==='windup_summon') fr6=1;      /* 举锤蓄力 */
-      else if(e.state==='attack' && e.recoverDur>=2) fr6=2;              /* 砸地 */
-      else if(e.state==='windup_breath'||e.state==='breath') fr6=3;       /* 炉口喷吐 */
-      var bobW= fr6===0? Math.sin(time*1.6)*1.5 : 0;
-      draw(SPR.boss,0,fr6,x,feet+bobW,0.5,fW<0);
+      var fr6=0, poseB={dx:0,dy:0,rot:0,sx:1,sy:1};
+      if(e.state==='windup_hammer'){ /* 举锤：后仰拔高+末段抖动，砸下前蓄满 */
+        var prB=easeOut01(e.t/0.85); fr6=1;
+        poseB.dx=fW*-5*prB+tremble(e,1.7,prB); poseB.dy=-5*prB;
+        poseB.rot=fW*-0.12*prB; poseB.sy=1+0.04*prB; poseB.sx=1+0.02*prB;
+      }else if(e.state==='windup_summon'){
+        var prB2=easeOut01(e.t/0.8); fr6=1;
+        poseB.dy=-6*prB2; poseB.rot=fW*-0.05*prB2; poseB.sy=1+0.05*prB2;
+      }else if(e.state==='windup_breath'){ /* 仰头吸气鼓胀 */
+        var prB3=easeOut01(e.t/0.8); fr6=3;
+        poseB.dx=fW*-4*prB3+tremble(e,1.3,prB3); poseB.rot=fW*-0.09*prB3;
+        poseB.sx=1+0.055*prB3; poseB.sy=1+0.035*prB3;
+      }else if(e.state==='breath'){ /* 喷吐：前压+炉火脉动 */
+        fr6=3;
+        poseB.dx=fW*4; poseB.rot=fW*(0.13+0.02*Math.sin(time*9));
+        poseB.sy=0.98+0.016*Math.sin(time*13); poseB.sx=1.02;
+      }else if(e.state==='attack' && e.recoverDur>=2){ /* 砸地：前扑+落地压扁回弹 */
+        var prB4=clamp01(e.t/0.32); fr6=2;
+        poseB.dx=fW*9*easeOut01(prB4*1.6); poseB.rot=fW*0.15*easeOut01(prB4*1.8);
+        poseB.sy=1-0.09*Math.sin(Math.min(1,prB4*1.35)*Math.PI); poseB.sx=1+0.06*Math.sin(Math.min(1,prB4*1.35)*Math.PI);
+      }else if(e.state==='attack'){ /* 召唤落锤：腾起再落 */
+        var prB5=clamp01(e.t/0.32); fr6=1;
+        poseB.dy=-8*Math.sin(prB5*Math.PI); poseB.sy=1+0.05*Math.sin(prB5*Math.PI);
+      }else if(e.state==='recover'){ /* 硬直：垂身深喘，砸地后先保持砸地姿势再缓缓直起 */
+        var prB6=smooth01(e.t/(e.recoverDur||2));
+        fr6=(e.recoverDur>=2 && prB6<0.55)? 2:0;
+        poseB.dx=fW*6*(1-prB6); poseB.dy=2.5*(1-prB6);
+        poseB.rot=fW*0.12*(1-prB6);
+        poseB.sy=0.94+0.06*prB6+0.02*Math.sin(time*2.6);
+        poseB.sx=1.03-0.03*prB6;
+      }else{ /* 追击：沉重踏步+炉膛呼吸 */
+        var phB=gaitPhase(e,120);
+        poseB.dy=-Math.abs(Math.sin(phB))*3;
+        poseB.rot=fW*0.03+Math.sin(phB)*0.028;
+        poseB.sy=1-0.035*Math.pow(Math.cos(phB),2)+0.014*Math.sin(time*1.8);
+        poseB.sx=1+0.025*Math.pow(Math.cos(phB),2);
+      }
+      draw(SPR.boss,0,fr6,x,feet,0.5,fW<0,1,poseB);
       if(e.state==='breath'){ /* 扇形火焰本体（与原招式判定一致） */
         ctx.globalAlpha=0.88;
         for(var fi2=0;fi2<9;fi2++){ var fd2=34+fi2*27, fh2=16+fi2*7;
@@ -5824,10 +6049,18 @@ window.drawWeaponIcon=function(cv,id){
       }
       if(e.state==='recover'){ for(var st2=0;st2<3;st2++){ var sa2=time*4+st2*2.1;
         R(x+Math.cos(sa2)*24-2, feet-142+Math.sin(sa2)*4, 4,4, C.gold); } }
-      bang(feet-160,true);
+      bang(feet-160+poseB.dy,true);
       return true;
     }
     return false;
+  }
+  /* 死亡消散残影：第一章怪/Boss 死时留一具白色剪影，上飘+放大+淡出（绘制见 ghosts 循环） */
+  function spawnDeathGhost(e){
+    var row={walker:0,crawler:1,bat:2,spitter:3,shield:4}[e.type];
+    var isBoss=e.type==='boss' && e.bossKind==='warden';
+    if(row===undefined && !isBoss) return;
+    ghosts.push({x:e.x,feet:e.type==='bat'? e.y+30 : e.y,f:(player.x>e.x?1:-1),t:0,life:isBoss?0.7:0.38,
+      death:true,mon:row,boss:isBoss,elite:!!e.elite});
   }
   /* ============ 武器手持系统（五把武器高密度像素精灵 + 手部锚定） ============
      五把武器各预渲染为一张高密度像素精灵（3 倍图，握柄原点为手心），
@@ -6018,7 +6251,7 @@ window.drawWeaponIcon=function(cv,id){
   /* 姿态求解：返回武器原点/角度与双手位置（相对主角 x、脚底 feet） */
   function heldPose(p){
     var kind=p.atkKind||'g0';
-    var sw=p.atkT>0? Math.max(0,Math.min(1,(p.atkDur-p.atkT)/p.atkDur)) : 0;
+    var sw=p.atkT>0? atkEase((p.atkDur-p.atkT)/p.atkDur) : 0; /* 武器轨迹走缓动进度：蓄势慢、爆发快、收招稳 */
     var bob=Math.sin(time*2.2)*1.2;
     var F={x:15,y:-22+bob}, Rr={x:-2,y:-16+bob*0.5};
     var state='idle';
@@ -6095,9 +6328,14 @@ window.drawWeaponIcon=function(cv,id){
         Rr={x:Math.cos(ga+2.7)*11,y:-24+Math.sin(ga+2.7)*11};
       }
     }
-    if(state!=='atk' && state!=='roll' && time-equipAt<0.28){ /* 换武器抬手亮相 */
-      var ek=1-(time-equipAt)/0.28; ang-=0.55*ek; F={x:F.x,y:F.y-4*ek};
+    var equipAge=time-equipAt;
+    if(state!=='atk' && state!=='roll' && equipAge>=0 && equipAge<0.28){ /* 换武器抬手亮相（年龄钳制：跨关旧时间戳绝不放大偏移） */
+      var ek=1-equipAge/0.28; ang-=0.55*ek; F={x:F.x,y:F.y-4*ek};
     }
+    /* 武器次级摆动：相位滞后于身体起伏（披风/武器不同相位的跟随感），双手武器握位随柄走不脱手 */
+    if(state==='run') ang+=Math.sin(p.run-1.1)*0.07;
+    else if(state==='idle') ang+=Math.sin(time*2.3-0.9)*0.028;
+    else if(state==='air') ang+=Math.sin(time*3.1)*0.03;
     if(weaponId==='scythe'){
       /* 巨镰胸口枢轴：原点钉在胸前，双手沿柄向分布在原点两侧（握位中心 ±15×0.8=±12），
          所有状态柄都穿过双手；旧版前手固定、原点绕手转，旋转时镰刃远离身体像悬浮脱手 */
@@ -6120,7 +6358,7 @@ window.drawWeaponIcon=function(cv,id){
        会让武器按翻滚姿态绕头顶旋转，看起来像头顶多了一把武器在滚 */
     if(p.rollT>0){ wasRolling=true; return; }
     if(wasRolling){ wasRolling=false; weaponFadeStart=time; weaponFadeDur= p.atkT>0? 0.10 : 0.22; }
-    var fk=Math.min(1,Math.max(0,(time-weaponFadeStart)/weaponFadeDur));
+    var fk= weaponFadeStart>time? 1 : Math.min(1,Math.max(0,(time-weaponFadeStart)/weaponFadeDur)); /* 旧关时间戳视为已淡入，武器不消失 */
     var fade=fk*fk*(3-2*fk); /* smoothstep 淡入 */
     var lift=(1-fade)*7, sway=(1-fade)*-0.16; /* 起手略低、略垂，抬手归位 */
     var pose=heldPose(p);
@@ -6219,6 +6457,9 @@ window.drawWeaponIcon=function(cv,id){
       }
     }
     ctx.save(); ctx.translate(x,feet-26); ctx.scale(f,sky.grav); ctx.translate(-x,-(feet-26)); /* 重力反转：整个人倒贴天花板 */
+    var poseP=playerPose(p); /* 整身补间姿态：精灵/武器/刀光同变换，前倾起伏挤压拉伸不断帧 */
+    ctx.translate(x+poseP.dx,feet+poseP.dy+poseP.pivY); ctx.rotate(poseP.rot);
+    ctx.scale(poseP.sx,poseP.sy); ctx.translate(-x,-(feet+poseP.pivY));
     if(wieldRarity()>=1 && p.rollT<=0){ /* 持武器光晕：史诗金紫脉动+环绕火星+脚下光圈，稀有只有淡淡蓝晕，普通/基础无 */
       var wrA=wieldRarity();
       ctx.globalAlpha= wrA===2? 0.16+0.07*Math.sin(time*6) : 0.10;
@@ -6227,8 +6468,8 @@ window.drawWeaponIcon=function(cv,id){
       R(x-14,top-8,28,55, wrA===2? C.gold : '#9FD8FF');
       ctx.globalAlpha=1;
       if(wrA===2){
-        for(var ai=0;ai<6;ai++){ var aa2=time*3.1+ai*1.047;
-          R(x+Math.cos(aa2)*26-2, top+22+Math.sin(aa2)*24-2, 4,4, ai%2? C.gold : epicFxCols()[0]); }
+        for(var ai=0;ai<6;ai++){ var aa2=time*3.1+ai*1.047; /* 史诗火星在腰侧环绕，不升到头顶 */
+          R(x+Math.cos(aa2)*24-2, feet-24+Math.sin(aa2)*9-2, 4,4, ai%2? C.gold : epicFxCols()[0]); }
         /* 脚下光环已改贴地椭圆（drawPlayerShadow），不再画跟随脚底的横条 */
       }
     }
@@ -6257,8 +6498,8 @@ window.drawWeaponIcon=function(cv,id){
       R(x-10,top+13,20,22,C.stone2); R(x-10,top+13,20,5,C.stone4); R(x-10,top+30,20,5,'#2E3A4A');
       R(x-3,top+19,6,8,C.gold); /* 胸口烬火芯 */
       }
-      /* 手臂 + 剑：每种攻击独立的武器轨迹、刀光形状与颜色 */
-      var sw=p.atkT>0? Math.max(0,Math.min(1,(p.atkDur-p.atkT)/p.atkDur)) : 0;
+      /* 手臂 + 剑：每种攻击独立的武器轨迹、刀光形状与颜色（进度与武器同走 atkEase 缓动） */
+      var sw=p.atkT>0? atkEase((p.atkDur-p.atkT)/p.atkDur) : 0;
       /* 武器本体发光描边：史诗强辉光（色随武器），稀有轻微蓝光，普通/基础无 */
       if(wieldRarity()===2){ ctx.shadowBlur=19; ctx.shadowColor= weaponId==='ember'? '#FF8A3C' : (weaponId==='venom'? '#A67FE8' : (weaponId==='scythe'? '#B388FF' : (weaponId==='fist'? '#FF4A3A' : '#6FBF5A'))); }
       else if(wieldRarity()===1){ ctx.shadowBlur=8; ctx.shadowColor='#5FA8D3'; }
@@ -6300,24 +6541,16 @@ window.drawWeaponIcon=function(cv,id){
             ctx.beginPath(); ctx.moveTo(bx+12,by-1); ctx.lineTo(exx,eyy-3); ctx.stroke(); }
           ctx.globalAlpha=1;
         }else if(weaponId==='scythe'){
-          /* ===== 冥月巨镰：弧线巨大月牙——长柄 + 弯月刃，弧半径全武器最大、块大而空灵 ===== */
-          var scx=x+12, scy=feet-30, stip=0, strail=1.5, srx=74, sry=38; /* 拖尾弧与镰刃同枢轴同半径，不另成一把悬浮月牙 */
-          if(kind==='g0'){ stip=-1.55+2.7*sw; strail=1.7; srx=76; sry=40; }
-          else if(kind==='g1'){ stip= p.whirlT>0? -0.6+(0.9-p.whirlT)*13.96 : -0.6+6.3*sw; strail=3.1; srx=72; sry=46; } /* 回旋镰舞/死神旋风整圈 */
-          else if(kind==='g2'){ stip=-2.45+3.15*sw; strail=1.8; srx=62; sry=68; } /* 跳劈砸地 */
-          else if(kind==='air'){ stip=-0.6+6.3*sw; strail=3.1; srx=72; sry=46; } /* 空中旋转 */
+          /* ===== 冥月巨镰：刃口扫掠残影贴镰刃轨迹（同胸口枢轴、同角度），不再画块状月牙弧 ===== */
+          var scx=x+12, scy=feet-30, stip=0, strail=1.2, srx=74, sry=38;
+          if(kind==='g0'){ stip=-1.55+2.7*sw; strail=1.3; srx=76; sry=40; }
+          else if(kind==='g1'){ stip= p.whirlT>0? -0.6+(0.9-p.whirlT)*13.96 : -0.6+6.3*sw; strail=2.0; srx=72; sry=46; } /* 回旋镰舞/死神旋风：残影只拖在刃后 */
+          else if(kind==='g2'){ stip=-2.45+3.15*sw; strail=1.4; srx=62; sry=68; } /* 跳劈砸地 */
+          else if(kind==='air'){ stip=-0.6+6.3*sw; strail=2.0; srx=72; sry=46; } /* 空中旋转 */
           else if(kind==='roll'){ stip=-0.25+0.5*sw; strail=0.9; srx=88; sry=26; } /* 勾回：镰刃探远再回拉 */
-          ctx.globalAlpha=0.75*(1-sw*0.25);
-          var ssteps=(kind==='g1'||kind==='air')? 18:12;
-          for(var si2=0;si2<ssteps;si2++){ var saa=stip-strail+strail*(si2/(ssteps-1));
-            R(scx+Math.cos(saa)*srx-6, scy+Math.sin(saa)*sry-6, 12,12, si2%2? TR[0]:TR[1]); }
-          if(wieldRarity()===2){ ctx.globalAlpha=0.5;
-            for(var sie=0;sie<ssteps;sie++){ var sae=stip-strail+strail*(sie/(ssteps-1));
-              R(scx+Math.cos(sae)*(srx+16)-8, scy+Math.sin(sae)*(sry+12)-8, 16,16, sie%2? C.gold:'#EDE6FF'); }
-          }else if(wieldRarity()===1){ ctx.globalAlpha=0.4;
-            for(var sir=0;sir<ssteps;sir++){ var sar=stip-strail+strail*(sir/(ssteps-1));
-              R(scx+Math.cos(sar)*(srx+10)-4, scy+Math.sin(sar)*(sry+8)-4, 8,8, '#9FD8FF'); } }
-          ctx.globalAlpha=1;
+          bladeSmear(scx,scy,srx,sry,stip,strail,TR,0.5*(1-sw*0.25),9);
+          if(wieldRarity()===2) bladeSmear(scx,scy,srx,sry,stip,strail*0.8,[C.gold,'#FFF3B0'],0.28,13); /* 史诗金晕同轨迹，不另起外圈 */
+          else if(wieldRarity()===1) bladeSmear(scx,scy,srx,sry,stip,strail*0.8,['#9FD8FF','#9FD8FF'],0.22,12);
         }else if(weaponId==='fist'){
           /* ===== 烬拳拳套：拳影连闪——出拳拳套突进 + 三道残影拳，另一拳护脸 ===== */
           var punch= Math.sin(Math.min(1,sw)*3.14159); /* 出拳-收拳 */
@@ -6337,25 +6570,16 @@ window.drawWeaponIcon=function(cv,id){
             for(var fer=0;fer<4;fer++) R(bx+fext+6+fer*8, by+fyOff-4+(fer%2?5:-5), 5,5, '#9FD8FF');
             ctx.globalAlpha=1; }
         }else{
-          /* ===== 重剑：厚重宽弧，块大(13-15px)、线粗(8px)、蓄力段刀光迟滞后爆发 ===== */
-          var cx=x+6, cy=top+27, tip=0, trail=1.15, rx=64, ry=28, bsz=14, swordLen=48;
+          /* ===== 重剑：刃口扫掠残影贴剑刃轨迹，厚重但只拖在刃后，不另成头顶火弧 ===== */
+          var cx=x+6, cy=top+27, tip=0, trail=1.15, rx=64, ry=28;
           if(kind==='g0'){ tip=-1.35+2.3*sw; trail=1.2; rx=68; ry=26; }
-          else if(kind==='g1'){ tip=-2.35+3.0*sw; trail=1.45; rx=58; ry=64; bsz=15; swordLen=50; cy=top+22; } /* 过顶下劈：自头顶砸下 */
-          else if(kind==='g2'){ tip=-0.6+6.3*sw; trail=2.7; rx=62; ry=44; cy=top+28; } /* 旋身大回环：整圈 */
-          else if(kind==='air'){ tip=-2.1+3.2*sw; trail=1.55; rx=66; ry=66; bsz=15; swordLen=52; cy=top+24; }
-          else if(kind==='roll'){ tip=-0.6+6.3*sw; trail=2.7; rx=60; ry=42; cy=top+28; }
-          ctx.globalAlpha=0.92*(1-sw*0.3);
-          var steps2= (kind==='g2'||kind==='roll')? 15:10;
-          for(var i2=0;i2<steps2;i2++){ var aa=tip-trail+trail*(i2/(steps2-1));
-            R(cx+Math.cos(aa)*rx-bsz/2, cy+Math.sin(aa)*ry-bsz/2, bsz, bsz, i2%2? TR[0]:TR[1]); }
-          if(wieldRarity()===2){ /* 史诗重剑：火焰拖尾外圈再叠一层金白大块火弧 */
-            ctx.globalAlpha=0.55;
-            for(var ie=0;ie<steps2;ie++){ var ae=tip-trail+trail*(ie/(steps2-1));
-              R(cx+Math.cos(ae)*(rx+15)-8, cy+Math.sin(ae)*(ry+11)-8, 17,17, ie%2? '#FFF3B0' : C.gold); }
-          }else if(wieldRarity()===1){ ctx.globalAlpha=0.4;
-            for(var ir=0;ir<steps2;ir++){ var ar=tip-trail+trail*(ir/(steps2-1));
-              R(cx+Math.cos(ar)*(rx+9)-4, cy+Math.sin(ar)*(ry+7)-4, 8,8, '#9FD8FF'); } }
-          ctx.globalAlpha=1;
+          else if(kind==='g1'){ tip=-2.35+3.0*sw; trail=1.45; rx=58; ry=64; cy=top+22; } /* 过顶下劈：剑自头顶砸下，残影贴刃 */
+          else if(kind==='g2'){ tip=-0.6+6.3*sw; trail=2.0; rx=62; ry=44; cy=top+28; } /* 旋身大回环 */
+          else if(kind==='air'){ tip=-2.1+3.2*sw; trail=1.55; rx=66; ry=66; cy=top+24; }
+          else if(kind==='roll'){ tip=-0.6+6.3*sw; trail=2.0; rx=60; ry=42; cy=top+28; }
+          bladeSmear(cx,cy,rx,ry,tip,trail,TR,0.55*(1-sw*0.3),11);
+          if(wieldRarity()===2) bladeSmear(cx,cy,rx,ry,tip,trail*0.8,[C.gold,'#FFF3B0'],0.30,16); /* 史诗金晕同轨迹 */
+          else if(wieldRarity()===1) bladeSmear(cx,cy,rx,ry,tip,trail*0.8,['#9FD8FF','#9FD8FF'],0.24,15);
         }
         drawHeldWeapon(p,x,feet,sprMode); /* 手持武器压在刀光之上，握柄对准手部 */
       }else{
@@ -7308,11 +7532,11 @@ window.drawWeaponIcon=function(cv,id){
     if(player.rollT<=0){
     if(weaponId==='venom'){
       R(cx+12,feet-40,20,4,C.purple2); R(cx+12,feet-30,18,4,C.mirror);
-    }else if(weaponId==='scythe'){
+    }else if(weaponId==='scythe'){ /* 分身镰刀斜持身前，镰刃在肩侧不罩头顶 */
       ctx.strokeStyle='#3A2566'; ctx.lineWidth=4; ctx.beginPath();
-      ctx.moveTo(cx+8,feet-14); ctx.lineTo(cx+30,feet-52); ctx.stroke();
-      for(var csi=0;csi<5;csi++){ var csa=-0.3-csi*0.4;
-        R(cx+30+Math.cos(csa)*(22-csi*2)-4, feet-52+Math.sin(csa)*(22-csi*2)-4, 8,8, csi%2? C.purple2:C.mirror); }
+      ctx.moveTo(cx+2,feet-12); ctx.lineTo(cx+26,feet-40); ctx.stroke();
+      for(var csi=0;csi<5;csi++){ var csa=0.5-csi*0.42;
+        R(cx+26+Math.cos(csa)*(20-csi*2)-4, feet-40+Math.sin(csa)*(20-csi*2)-4, 8,8, csi%2? C.purple2:C.mirror); }
     }else if(weaponId==='fist'){
       R(cx+14,feet-42,14,12,C.red2); R(cx+17,feet-46,4,5,C.gold);
       R(cx+8,feet-30,12,11,'#A31F2B'); R(cx+11,feet-34,4,4,C.ember2);
@@ -7320,13 +7544,15 @@ window.drawWeaponIcon=function(cv,id){
       ctx.strokeStyle='#2F6B33'; ctx.lineWidth=4; ctx.beginPath();
       ctx.moveTo(cx+8,feet-28); ctx.lineTo(cx+52,feet-40); ctx.stroke();
       R(cx+50,feet-44,9,7,C.leaf3);
-    }else{
-      R(cx+14,feet-58,7,30,C.steel); R(cx+12,feet-64,11,8,C.mirror);
+    }else{ /* 分身重剑斜持身前，剑尖在肩高不悬头顶 */
+      ctx.strokeStyle=C.steel; ctx.lineWidth=6; ctx.beginPath();
+      ctx.moveTo(cx+12,feet-26); ctx.lineTo(cx+38,feet-46); ctx.stroke();
+      R(cx+36,feet-50,8,7,C.mirror);
     }
     }
     if(atkC){
       ctx.globalAlpha=0.5;
-      R(cx+22,feet-56,44,7,C.mirror); R(cx+30,feet-46,38,6,C.purple2); R(cx+24,feet-36,30,5,'#FFFFFF');
+      R(cx+22,feet-46,44,7,C.mirror); R(cx+30,feet-38,38,6,C.purple2); R(cx+24,feet-30,30,5,'#FFFFFF');
     }
     ctx.restore(); ctx.globalAlpha=1;
     ctx.font='bold 12px sans-serif'; ctx.textAlign='center';
@@ -7349,7 +7575,7 @@ window.drawWeaponIcon=function(cv,id){
     var act=PEARL_IDS.filter(function(k){ return buffs[k]; });
     act.forEach(function(k,i){
       var oa=time*3.4+i*(6.283/Math.max(1,act.length));
-      var ox=player.x+Math.cos(oa)*32, oy=player.y-34+Math.sin(oa)*13;
+      var ox=player.x+Math.cos(oa)*30, oy=player.y-24+Math.sin(oa)*8; /* 明珠在腰侧环绕，永不升到头顶 */
       ctx.shadowBlur=14; ctx.shadowColor=PEARL_TYPES[k].color;
       R(ox-6,oy-6,12,12,C.pearl); R(ox-2,oy-2,5,5,PEARL_TYPES[k].color); ctx.shadowBlur=0;
     });
@@ -7706,13 +7932,25 @@ window.drawWeaponIcon=function(cv,id){
     });
     /* 细胞 */
     cellsFly.forEach(function(cf){ R(cf.x-3,cf.y-3,6,6,C.cell); R(cf.x-1,cf.y-1,2,2,'#E9FFD0'); });
-    /* 翻滚残影：半透明的蜷身剪影拖尾 */
+    /* 残影拖尾：主角精灵剪影（翻滚/攻击爆发/影分身）+ 怪物死亡消散剪影 */
     ghosts.forEach(function(g){
-      var gy=g.feet-30;
-      ctx.save(); ctx.globalAlpha=(g.c?0.44:0.34)*(1-g.t/0.26);
-      ctx.translate(g.x,0); ctx.scale(g.f,1); ctx.translate(-g.x,0);
-      R(g.x-13,gy+8,26,20,g.c||C.teal); R(g.x-13,gy+8,26,6,g.c?'#CDBCF2':C.teal2);
-      R(g.x-4,gy-2,14,12,C.ember2); R(g.x-1,gy+1,8,8,C.gold); R(g.x+1,gy+3,4,4,C.core);
+      var life=g.life||0.26, k=clamp01(g.t/life);
+      if(g.death){ /* 死亡消散：白色剪影上飘放大淡出 */
+        ctx.save(); ctx.globalAlpha=0.55*(1-k);
+        var dk=0.5*(1+0.20*k)*(g.elite?1.5:1);
+        if(g.boss) drawSpr(SPR.boss,0,2,g.x,g.feet,dk,g.f<0,1,1,{dx:0,dy:-26*k,rot:g.f*0.10*k,sx:1,sy:1});
+        else drawSpr(SPR.mon,g.mon,0,g.x,g.feet,dk,g.f<0,1,1,{dx:0,dy:-16*k,rot:g.f*0.14*k,sx:1,sy:1});
+        ctx.restore(); return;
+      }
+      ctx.save(); ctx.globalAlpha=(g.c?0.44:0.34)*(1-k);
+      if(SPR.hero.ready){
+        drawSpr(SPR.hero,g.row!==undefined?g.row:SPR.hero.rows.roll,g.frame||0,g.x,g.feet,0.5,g.f<0,g.c===C.red2?2:3);
+      }else{
+        var gy=g.feet-30;
+        ctx.translate(g.x,0); ctx.scale(g.f,1); ctx.translate(-g.x,0);
+        R(g.x-13,gy+8,26,20,g.c||C.teal); R(g.x-13,gy+8,26,6,g.c?'#CDBCF2':C.teal2);
+        R(g.x-4,gy-2,14,12,C.ember2); R(g.x-1,gy+1,8,8,C.gold); R(g.x+1,gy+3,4,4,C.core);
+      }
       ctx.restore();
     });
     ctx.globalAlpha=1;
