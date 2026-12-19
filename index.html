@@ -113,7 +113,7 @@
   /* 按键热区与视觉面分离（元气骑士 / 死亡细胞手机版式）：.tbtn 本体是透明大热区
      （尺寸与弧形位置不变，拇指不用瞄准），.tface 是缩小一圈的视觉圆面（热区的 78%），
      平时只有约 38% 不透明、不挡画面；3 秒无操作舞台加 .idle，视觉面再淡到约 20%（慢淡出），
-     一触摸立刻恢复；按下当帧视觉面冲到 95% + 凹陷发光，松开走弹性曲线弹回 */
+     一触摸立刻恢复；按下当帧视觉面冲到 100% + 凹陷发光，松开走弹性曲线弹回 */
   .tbtn{pointer-events:auto;-webkit-user-select:none;user-select:none;touch-action:none;cursor:pointer;
     -webkit-tap-highlight-color:transparent;background:none;border:none;padding:0;
     width:var(--btn);height:var(--btn);border-radius:50%;
@@ -142,15 +142,25 @@
   .tbtn.skill small{position:relative;z-index:2;font-size:calc(var(--skill)*.25)}
   .tbtn.skill .cdmask{position:absolute;left:0;right:0;bottom:0;height:0%;background:rgba(5,8,12,.72);z-index:1;pointer-events:none}
   .tbtn.skill .cdnum{position:absolute;inset:0;z-index:3;display:none;align-items:center;justify-content:center;font-size:calc(var(--skill)*.32);font-weight:900;color:#FFF;text-shadow:0 2px 0 #0A0E14;pointer-events:none}
-  /* 按下反馈（做重）：视觉面当帧变亮到 95% + 明显缩小下沉凹陷、描边转亮黄、
-     外圈光环 + 本色辉光、图标放大；松开靠上面的弹性曲线弹回 */
-  #stage .tbtn.on .tface{opacity:.95;transform:translateY(4px) scale(.86);filter:brightness(1.55) saturate(1.3);border-color:#FFF3B0;
+  /* 按下反馈（做重）：视觉面当帧变亮到 100% + 明显缩小下沉凹陷、描边转亮黄、
+     外圈光环 + 本色辉光、图标放大；再加一圈向外扩散的光环脉冲，拇指盖住键面时
+     光环超出指尖也能看见按下生效；松开靠上面的弹性曲线弹回 */
+  #stage .tbtn.on .tface{opacity:1;transform:translateY(5px) scale(.84);filter:brightness(1.7) saturate(1.35);border-color:#FFF3B0;
     transition-duration:.05s;
     box-shadow:inset 0 8px 16px rgba(0,0,0,.68),inset 0 -2px 0 rgba(255,255,255,.4),
-      0 2px 6px rgba(0,0,0,.55),0 0 0 6px rgba(255,243,176,.38),0 0 28px var(--glow,rgba(255,138,60,.9))}
-  .tbtn.on small{transform:scale(1.3);transition-duration:.05s}
+      0 2px 6px rgba(0,0,0,.55),0 0 0 8px rgba(255,243,176,.45),0 0 36px var(--glow,rgba(255,138,60,.9))}
+  .tbtn.on small{transform:scale(1.38);transition-duration:.05s}
+  .tbtn[data-k="jump"]{--glow:rgba(92,196,110,.95)}
+  .tbtn[data-k="roll"]{--glow:rgba(53,200,175,.95)}
+  .tbtn.atk{--glow:rgba(255,138,60,.98)}
+  .tbtn.skill{--glow:rgba(190,150,255,.95)}
+  .tbtn::after{content:"";position:absolute;inset:4%;border-radius:50%;pointer-events:none;
+    border:3.5px solid var(--glow,rgba(255,243,176,.95));opacity:0}
+  .tbtn.pulse::after{animation:btnPulse .4s ease-out}
+  @keyframes btnPulse{0%{opacity:.95;transform:scale(.8)}100%{opacity:0;transform:scale(1.55)}}
   @media (prefers-reduced-motion:reduce){
     .tface,.tbtn small,.joy-base,.joystick,.joyhint{transition:none}
+    .tbtn.pulse::after{animation:none}
   }
   /* ---------- 选关条 ---------- */
   .levelbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
@@ -1099,8 +1109,8 @@
         <ul>
           <li>横屏锁定，16:9 主画幅；18:9 / 19.5:9 两侧扩背景层，不拉伸玩法区。</li>
           <li>刘海/挖孔安全区：HUD 内缩 ≥ 24px；触控按钮按视口短边缩放，横屏普通键 ≥ 62px、攻击键为其 1.4 倍（约 87–106px），键间距 ≥ 12px 防误触。</li>
-          <li>虚拟按钮左行右攻：右手弧形布局——攻击在右下拇指位最大，跳在攻击左上、翻滚在攻击上方、技能在跳上方；左手是浮动摇杆，左半屏任意落点生成底盘、松手淡出，左下只留一个淡提示圈。按键热区与视觉面分离：热区保持大圆（普通键 ≥ 62px、攻击键 1.4 倍），视觉面缩小一圈（热区的 78%）、平时约 38% 不透明，3 秒无操作淡到约 20%，一触摸立刻恢复，按下当帧变亮到 95%。</li>
-          <li>按键触感与震感分档：按下当帧视觉面明显缩小凹陷 + 变亮发光 + 图标放大，松开弹性弹回；每键有不同音高的短促点击音与明显短震（攻击键 55ms 最强、技能 42ms、翻滚 36ms、跳跃 32ms、摇杆落点 28ms）。战斗震分开走：普通命中 35–50ms（连砍时节流，至多每 180ms 一次，不震到麻木）、击杀双震、Boss 命中重震、受击长震、Boss 击杀三段重震。</li>
+          <li>虚拟按钮左行右攻：右手弧形布局——攻击在右下拇指位最大，跳在攻击左上、翻滚在攻击上方、技能在跳上方；左手是浮动摇杆，左半屏任意落点生成底盘、松手淡出，左下只留一个淡提示圈。按键热区与视觉面分离：热区保持大圆（普通键 ≥ 62px、攻击键 1.4 倍），视觉面缩小一圈（热区的 78%）、平时约 38% 不透明，3 秒无操作淡到约 20%，一触摸立刻恢复，按下当帧变亮到 100%。</li>
+          <li>按键触感与震感分档：按下当帧视觉面明显缩小凹陷 + 变亮发光 + 图标放大 + 一圈光环向外扩散（拇指盖住键面也看得见），松开弹性弹回；每键有不同音高的短促点击音与分档强震，每次按下必响必震（攻击键 75ms 最强、技能 55ms、翻滚 48ms、跳跃 42ms、摇杆落点 38ms）。战斗震分开走：普通命中 35–50ms（连砍时节流，至多每 180ms 一次，不震到麻木）、击杀双震、Boss 命中重震、受击长震、Boss 击杀三段重震。</li>
           <li>本页 Web 版即按此执行：游戏画面占满视口（16:9 等比、黑边最小），虚拟按钮悬浮在画面两侧（左半屏浮动摇杆、右按键半透明闲置淡出），商店（祭坛）/ 选关 / 武器都收进画面内的覆盖面板。宿主 App 若锁定竖屏、页面无法自动旋转，用游戏内的「横屏」按钮：一键把游戏容器旋转 90° 渲染，把手机物理横过来即满屏横版，再点一次恢复；旋转模式下按键保持横屏全尺寸，不被竖屏规则缩小。</li>
         </ul>
       </div>
@@ -3185,7 +3195,7 @@ window.drawWeaponIcon=function(cv,id){
     if(AC && AC.state==='suspended'){ AC.resume(); }
   }
   /* 震感分档（navigator.vibrate 模式数组，失败静默）：
-     按键按下 32–55ms（攻击键最强）· 普通命中 35–50ms · 击杀双震 · 受击长震 · Boss 命中重震 / 击杀三段重震。
+     按键按下 42–75ms（攻击键最强）· 普通命中 35–50ms · 击杀双震 · 受击长震 · Boss 命中重震 / 击杀三段重震。
      普通命中震节流：连砍（双刃约 0.16s 一刀）时至多每 180ms 震一次，避免震到麻木；
      击杀走 force 通道不受节流，重反馈不丢。按键按下震不占节流额度，命中震可当帧盖过它 */
   function vib(pat){ try{ if(navigator && navigator.vibrate) navigator.vibrate(pat); }catch(e){} }
@@ -3345,13 +3355,18 @@ window.drawWeaponIcon=function(cv,id){
   }
   /* 按键本身的触感音（与打击反馈无关）：按下当帧一声短促「咔哒」——
      高频脆响 + 低频闷响叠出实体键的厚度感，每键音高不同，攻击键最低最重 */
-  function sfxBtn(k){
-    if(!AC) return; var t=AC.currentTime;
+  function sfxBtn(k,retried){
+    if(!AC) return;
+    if(AC.state==='suspended' && !retried){ /* 切后台回来音频被挂起：恢复后补响这一声，不哑火 */
+      var p=null; try{ p=AC.resume(); }catch(e){}
+      if(p && p.then){ p.then(function(){ sfxBtn(k,true); }); return; }
+    }
+    var t=AC.currentTime;
     var f={atk:210,jump:540,roll:360,skill:680,joy:300}[k]||440;
     var end=(k==='jump')? f*1.35 : f*0.55; /* 跳键音高上扬，其余下沉收尾 */
-    noiseHit(t,0.045,'highpass',2600,1500, k==='atk'?0.17:0.11, 0.8);
-    toneHit(t,0.07,'triangle',f,end, k==='atk'?0.22:0.14);
-    if(k==='atk') toneHit(t,0.10,'sine',125,58,0.18); /* 攻击键多一层低频重量 */
+    noiseHit(t,0.045,'highpass',2600,1500, k==='atk'?0.23:0.16, 0.8);
+    toneHit(t,0.07,'triangle',f,end, k==='atk'?0.30:0.20);
+    if(k==='atk') toneHit(t,0.10,'sine',125,58,0.25); /* 攻击键多一层低频重量 */
   }
   /* 武器掉落提示音：清脆双音铃，史诗再叠一层高音泛音——隔着怪群也能听见掉东西了 */
   function sfxDrop(rarity){
@@ -8186,34 +8201,61 @@ window.drawWeaponIcon=function(cv,id){
   if(ctlStage) ctlStage.addEventListener('pointerdown',function(){ pokeControls(); },{passive:true});
   /* 触屏按钮：pointerdown 按下当帧触发（不等 click / touchend），并捕获指针，
      手指按住滑动不丢状态；攻击键按下瞬间直接登记预输入。无 PointerEvent 时回退 touch/mouse。
-     按下当帧同时给按键触感：视觉面变亮凹陷发光（.on）+ 本键音高的点击音 + 明显短震
-     （攻击键 55ms 最强、技能 42ms、翻滚 36ms、跳跃 32ms，失败静默），与打击反馈是两套东西；
+     按下当帧同时给按键触感：视觉面变亮凹陷发光（.on）+ 扩散光环 + 本键音高的点击音 + 分档强震
+     （攻击键 75ms 最强、技能 55ms、翻滚 48ms、跳跃 42ms，失败静默），与打击反馈是两套东西；
      热区是透明大圆（.tbtn 本体），视觉面缩小一圈，拇指落在视觉面外一圈同样触发 */
   document.querySelectorAll('.tbtn').forEach(function(btn){
     var k=btn.getAttribute('data-k');
-    var held={};
+    var held={}, lastPointerAt=0, lastTouchAt=0;
+    /* 按下反馈三件套，每次按下必给（不做首指门控——手指状态一旦卡住，
+       门控会让点击音与震动永久哑火，正是「按键反馈没了」的成因）：
+       扩散光环脉冲（拇指外可见）+ 分档强震（攻击 75ms 最重）+ 本键点击音。
+       震动先发、音效后发，任一失败不拖累另一个 */
+    function feedback(){
+      btn.classList.remove('pulse'); void btn.offsetWidth; btn.classList.add('pulse');
+      vib(k==='atk'?75:(k==='skill'?55:(k==='roll'?48:42)));
+      try{ sfxBtn(k); }catch(e){}
+    }
     function on(ev){
       ev.preventDefault(); ensureAudio(); pokeControls();
-      var first=Object.keys(held).length===0; /* 同键第二根手指不重复响/震 */
       if(ev.pointerId!==undefined){ held[ev.pointerId]=true; try{ btn.setPointerCapture(ev.pointerId); }catch(e){} }
       touch[k]=true; buffer[k]=0.18; btn.classList.add('on');
       if(k==='atk') atkBuf=0.16;
-      if(first){ sfxBtn(k); vib(k==='atk'?55:(k==='skill'?42:(k==='roll'?36:32))); }
+      feedback();
     }
     function off(ev){
-      if(ev && ev.pointerId!==undefined){ delete held[ev.pointerId]; if(Object.keys(held).length>0) return; }
+      if(ev && ev.pointerId!==undefined){
+        if(held[ev.pointerId]){ delete held[ev.pointerId]; if(Object.keys(held).length>0) return; }
+        else held={}; /* 松开的指针不在册 = 状态已不一致，直接清账防卡键 */
+      }
       touch[k]=false; btn.classList.remove('on'); pokeControls();
       if(k==='left'||k==='right') buffer[k]=0; /* 方向键松开立即停步，不拖尾 */
     }
     if(window.PointerEvent){
-      btn.addEventListener('pointerdown',on);
+      btn.addEventListener('pointerdown',function(ev){ lastPointerAt=Date.now(); on(ev); });
       btn.addEventListener('pointerup',off);
       btn.addEventListener('pointercancel',off);
       btn.addEventListener('lostpointercapture',off);
+      /* 兜底：个别安卓 WebView 的 pointer 事件不稳，touchstart 补触发（与 pointerdown 700ms 内去重，
+         正常浏览器只走 pointer 一条路，不会双响双震）；touch 驱动的按下由 touchend 收尾 */
+      btn.addEventListener('touchstart',function(ev){
+        if(Date.now()-lastPointerAt<700) return;
+        lastTouchAt=Date.now();
+        var t=ev.changedTouches&&ev.changedTouches[0];
+        on({pointerId:t?t.identifier:undefined,preventDefault:function(){ ev.preventDefault(); }});
+      },{passive:false});
+      function touchOff(ev){
+        if(Date.now()-lastTouchAt>3000) return; /* 不是 touch 驱动的按下，不插手 */
+        var t=ev.changedTouches&&ev.changedTouches[0];
+        off({pointerId:t?t.identifier:undefined});
+      }
+      btn.addEventListener('touchend',touchOff);
+      btn.addEventListener('touchcancel',touchOff);
     }else{
       btn.addEventListener('touchstart',on,{passive:false}); btn.addEventListener('touchend',off); btn.addEventListener('touchcancel',off);
       btn.addEventListener('mousedown',on); btn.addEventListener('mouseup',off); btn.addEventListener('mouseleave',off);
     }
+    window.addEventListener('blur',function(){ held={}; touch[k]=false; btn.classList.remove('on'); });
   });
   /* ---------- 武器五选一：点卡换武器（开局选、暂停时也能换，立即生效） ---------- */
   function setWeapon(id, aff){
@@ -8734,7 +8776,7 @@ window.drawWeaponIcon=function(cv,id){
       try{ zone.setPointerCapture(ev.pointerId); }catch(e){}
       origin=localPoint(ev); spawn(origin);
       joyEl.classList.add('on'); stage.classList.add('joy-on');
-      sfxBtn('joy'); vib(28); /* 落点抓握反馈：底盘点亮 + 点击音 + 短震 */
+      vib(38); try{ sfxBtn('joy'); }catch(e){} /* 落点抓握反馈：底盘点亮 + 点击音 + 短震 */
       apply(ev);
     }
     function move(ev){
