@@ -374,6 +374,35 @@
   .pickup-meta{font-size:.72rem;font-weight:700;line-height:1.45;color:#FFC857}
   .pickup-desc{font-size:.68rem;line-height:1.4;color:#B9C4D4}
   .pickup-arrow{align-self:center;font-size:1.05rem;font-weight:900;color:#FFC857}
+  /* 强度箭头：绿▲更强推荐换 / 红▼更弱不如当前 / 黄＝同档看手感，一眼判断捡不捡 */
+  .cmp-up{color:#3DFF7A}.cmp-down{color:#FF5A4E}.cmp-eq{color:#FFC857}
+  .pickup-badge{display:inline-block;margin-left:6px;padding:1px 9px;border-radius:999px;
+    font-size:.78rem;font-weight:900;letter-spacing:.04em;vertical-align:1px}
+  .pickup-badge.up{background:#14532D;color:#3DFF7A;border:2px solid #2ECC71;
+    box-shadow:0 0 12px rgba(46,204,113,.75);animation:cmpBob .9s ease-in-out infinite alternate}
+  .pickup-badge.down{background:#4A1712;color:#FF8A7A;border:2px solid #FF5A4E}
+  .pickup-badge.eq{background:#4A3A10;color:#FFC857;border:2px solid #C9A227}
+  @keyframes cmpBob{from{transform:translateY(1px)}to{transform:translateY(-2px)}}
+  @media (prefers-reduced-motion:reduce){ .pickup-badge.up{animation:none} }
+  .pickup.better .pickup-col.drop{border-color:#2ECC71;box-shadow:0 0 0 1.5px rgba(46,204,113,.8),0 0 18px rgba(46,204,113,.55)}
+  .pickup.worse .pickup-col.drop{border-color:#FF5A4E;box-shadow:0 0 0 1.5px rgba(255,90,78,.55)}
+  .pickup.even .pickup-col.drop{border-color:#C9A227}
+  .pickup-verdict{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;
+    padding:6px 10px;border-radius:8px;background:rgba(20,27,38,.85);border:1.5px solid rgba(70,83,106,.9);
+    font-size:.8rem;font-weight:800;color:#E9EEF5}
+  .pickup.better .pickup-verdict{border-color:#2ECC71;background:rgba(16,52,32,.88)}
+  .pickup.worse .pickup-verdict{border-color:#FF5A4E;background:rgba(58,22,18,.88)}
+  .pickup.even .pickup-verdict{border-color:#C9A227;background:rgba(56,44,14,.88)}
+  .pickup-verdict .vbig{font-size:1.15rem;font-weight:900;letter-spacing:.03em;white-space:nowrap}
+  .pickup-verdict .vscore{color:#B9C4D4;font-weight:700;white-space:nowrap}
+  .pickup-verdict .vchip{padding:1px 8px;border-radius:999px;background:rgba(10,14,20,.65);
+    border:1px solid rgba(157,171,188,.45);font-size:.72rem;font-weight:800;white-space:nowrap}
+  .pickupbtn-arrow{flex:0 0 auto;font-size:1.25rem;font-weight:900;line-height:1}
+  .pickupbtn-arrow.up{color:#3DFF7A;text-shadow:0 0 10px rgba(61,255,122,.95),0 1px 0 rgba(0,0,0,.7);
+    animation:cmpBob .9s ease-in-out infinite alternate}
+  .pickupbtn-arrow.down{color:#FF5A4E;text-shadow:0 1px 0 rgba(0,0,0,.7)}
+  .pickupbtn-arrow.eq{color:#FFC857;text-shadow:0 1px 0 rgba(0,0,0,.7)}
+  @media (prefers-reduced-motion:reduce){ .pickupbtn-arrow.up{animation:none} }
   .pickup-btns{display:flex;gap:10px;margin-top:8px}
   .pickup-btn{pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
     min-height:58px;border-radius:10px;font-weight:900;letter-spacing:.06em;font-family:inherit}
@@ -390,6 +419,9 @@
     #gameshell:not(.rot) .pickup-name{font-size:.84rem}
     #gameshell:not(.rot) .pickup-desc{font-size:.64rem}
     #gameshell:not(.rot) .pickup-btn{min-height:54px}
+    #gameshell:not(.rot) .pickup-verdict{font-size:.72rem;padding:5px 8px;gap:6px}
+    #gameshell:not(.rot) .pickup-verdict .vbig{font-size:1rem}
+    #gameshell:not(.rot) .pickup-badge{font-size:.7rem}
   }
   @media (orientation:portrait) and (max-aspect-ratio:3/5){
     #gameshell:not(.rot) .pickup{top:auto;bottom:calc(100% + 12px)}
@@ -570,7 +602,7 @@
       <div class="tbtn" data-k="jump" role="button" aria-label="跳跃"><span class="tface"><small>跳</small></span></div>
       <div class="tbtn atk" data-k="atk" role="button" aria-label="攻击"><span class="tface"><small>砍</small></span></div>
     </div>
-    <button type="button" class="pickupbtn" id="pickupBtn" aria-hidden="true" tabindex="-1" aria-label="互动键：靠近掉落出拾取、靠近传送门出传送，主动点才生效"><span class="pickupbtn-label" id="pickupBtnLabel">拾取</span><span class="pickupbtn-name" id="pickupBtnName"></span></button>
+    <button type="button" class="pickupbtn" id="pickupBtn" aria-hidden="true" tabindex="-1" aria-label="互动键：靠近掉落出拾取、靠近传送门出传送，主动点才生效"><span class="pickupbtn-label" id="pickupBtnLabel">拾取</span><span class="pickupbtn-arrow" id="pickupBtnArrow" aria-hidden="true"></span><span class="pickupbtn-name" id="pickupBtnName"></span></button>
   </div>
     <div class="pickup" id="pickup" role="group" aria-label="武器掉落对比：点拾取替换才换武器，点不要或走开保留当前武器，不点拾取键不会弹出" aria-hidden="true">
       <div class="pickup-head"><b id="pickupTitle">地上有武器 · 要换吗？</b><span>点「拾取替换」才换 · 「不要」或走开保留当前</span></div>
@@ -583,12 +615,13 @@
         </div>
         <div class="pickup-arrow" aria-hidden="true">→</div>
         <div class="pickup-col drop">
-          <div class="pickup-tag">地上掉落</div>
+          <div class="pickup-tag">地上掉落<span class="pickup-badge" id="pickupVerdictBadge"></span></div>
           <div class="pickup-name" id="pickupDropName"></div>
           <div class="pickup-meta" id="pickupDropMeta"></div>
           <div class="pickup-desc" id="pickupDropDesc"></div>
         </div>
       </div>
+      <div class="pickup-verdict" id="pickupVerdict" aria-live="polite"></div>
       <div class="pickup-btns">
         <button type="button" class="pickup-btn pickup-take" id="pickupTake">拾取替换</button>
         <button type="button" class="pickup-btn pickup-skip" id="pickupSkip">不要</button>
@@ -685,7 +718,7 @@
 <div class="wrap">
 
   <h1>烬火边境 · 五章十五关：烬火地牢 → 霜烬雪原 → 深渊沉船 → 天空遗迹 → 时空裂隙</h1>
-  <p class="lead">横版 2D 像素战斗闯关（安卓横屏）。第 1 关清剿地牢、净化 <b>20</b> 只怪开传送门；到门边点<b>「传送」键</b>进入第 2 关（传送门绝不自动传送，见下）；<b>毒瘴沼泽</b>：新场景、新平台、新怪「毒囊喷吐者」，净化 <b>16</b> 只后小 Boss<b>瘴源巢母</b>现身——横扫、跳砸冲击波、召唤小怪三招，前摇长、间隙大，打法依旧是割草爽感，不是魂系苦战。攻击已分<b>基础攻击</b>与<b>技能攻击</b>（技能键带冷却显示），且<b>五把武器的基础连段本身完全不同</b>：红·烬火重剑是三段重劈（横扫重斩→过顶下劈→旋身大回环，慢、顿帧震屏最强）；紫·瘴雾双刃是五段交替快划（左划→右划→交叉双切→左划→双切收尾，快、贴身突进、X形细刀光）；绿·苔心长矛是三段远距刺击（直刺→斜上挑刺→回马枪，细长判定、保持距离、直线枪芒）；紫·冥月巨镰是巨大镰刀大范围横扫（巨月牙横扫→回旋镰舞360°→跳劈砸地裂波，范围全武器最大、节奏慢于双刃快于重剑）；红·烬拳拳套是超近身五连快拳（左右直拳→勾拳→摆拳→升龙拳挑飞，攻速全武器最快、位移极小、拳影连闪）。空中与翻滚攻击也随武器变：双刃空中连划/穿身划、长矛斜下刺/后跳刺、重剑空中砸/翻滚长剑气（原地挥剑放大型月牙剑气穿透前方半屏）、巨镰空中旋转镰刀/翻滚回旋收割（360°横扫聚怪）、拳套空中下砸拳/翻滚烬爆拳（翻滚后攻击周围爆炸）。技能同样随武器替换：巨镰地面冥月斩（巨大月牙穿透全屏）、空中/双击死神旋风（持续旋转范围伤害）；拳套地面百裂拳（原地连打多段）、空中/双击升龙破（冲天上挑）。技能键不新增，两个技能的效果随武器替换；暂停时在画面内「菜单」里也能随时换武器。移动是<b>浮动摇杆</b>：左半屏任意位置落指即在拇指下生成摇杆（左下淡圈是默认提示位），轻推慢走、推满快跑，松手消失停步；右手按键视觉面缩小、平时半透明、闲置几秒还会再淡出，不挡画面，但触摸热区保持大圆、不用瞄准。本阶段新增<b>第 3 关「熔火回廊」+ 第一章 Boss「烬炉守望者」</b>：橙红熔岩、黑曜石柱、火星飘浮，与地牢、沼泽一眼分开；新怪<b>烬甲卫</b>正面举盾（打盾火花四溅、伤害减半），翻滚绕背、重剑大回环、双刃影袭、长矛回马枪都能绕盾；守望者体型大于瘴源巢母，巨锤砸地双向冲击波、熔火喷吐扇形火焰、半血召唤烬甲卫三招，前摇闪红 ≥0.8 秒、招后大硬直。第二章<b>「霜烬雪原」</b>已开放：第 4 关雪原哨站（冰面平台、雪松、寒风）、第 5 关冰封矿坑（冰晶矿洞、垂冰）、第 6 关霜烬王座，关底是冰火双属性 Boss<b>霜烬女王</b>（冰锥雨落点预警、霜火横扫、半血召唤+冰面滑移）；新怪<b>冰原狼</b>快速扑咬、<b>霜巫</b>远程冰锥，仍是低血割草、低频长前摇。第三章<b>「深渊沉船」</b>已开放：第 7 关沉船甲板（深海蓝绿、破船桅杆、气泡光柱）、第 8 关珊瑚墓穴（发光珊瑚、沉船宝箱、幽灵水母）、第 9 关深渊王座，关底是 Boss<b>深渊海妖女王</b>（海啸横扫、漩涡吸附+水柱、半血召唤毒刺水母群）；新怪<b>深海猎手</b>快速突进撕咬、<b>毒刺水母</b>漂浮远程毒刺，净化目标 30→32→34 递增，仍是低血割草、低频长前摇、同时出手受令牌限制，第三章细胞掉落更高。第三章有<b>专属惊喜机制</b>（不是换皮）：<b>潮汐涨落</b>——第 7/8 关周期性涨潮（气泡+音效预警 2.2 秒），水位淹没地面与低平台，水中移动变慢但浮力让跳跃更高、下落更缓，退潮恢复；<b>洋流带</b>——标注箭头的海流区把玩家和怪物一起推向一侧，顺流攻击位移更远、逆流略短；<b>宝箱怪</b>——第 8 关沉船宝箱有真有假，假的靠近张口咬人，击杀必掉好武器+大量细胞，真宝箱开出细胞（偶有武器）；<b>发光水母灯</b>——精英怪小概率掉「明珠」，拾取后本局永久生效——如电弧明珠让攻击带电弧连锁、自动跳向附近敌人；<b>深海猎手潜行</b>——潜入水下只露背鳍巡游，靠近才水花预警跃出撕咬；<b>海妖女王半血二阶段</b>——场地涨潮、召唤升级（上限 4 只混入潜行猎手），第三招变全屏海啸波浪横扫全场，跳跃/翻滚/上高台躲。机制以变化和惊喜为主，怪物数值与出手频率不变，难度维持原水平。第四章<b>「天空遗迹」</b>已开放：第 10 关浮岛回廊（云海浮岛、断桥、风车遗迹）、第 11 关雷暴天穹（乌云闪电、避雷针塔）、第 12 关苍穹王座，关底是 Boss<b>苍穹雷皇</b>（雷霆万钧全屏落雷圈、俯冲连抓、半血重力反转+召唤猎手）；新怪<b>苍穹猎手</b>空中盘旋俯冲抓取、<b>雷霆祭司</b>召唤落雷圈，净化目标 36→38→40 递增，第三章通关可直接进入，第四章细胞掉落更高。第四章有<b>专属惊喜机制</b>（不是换皮）：<b>重力反转区</b>——紫金光幕标注的区域，走进去重力立刻翻转，你和怪物一起贴到天花板上战斗，再次走进光幕区恢复；<b>上升气流</b>——风柱把你吹上高台，借风空中攻击伤害强化；<b>雷暴落雷</b>——第 11 关周期落雷（地面金圈预警），劈中怪物大伤害、劈中你扣血，站到怪群边引雷劈怪；<b>浮岛崩塌</b>——带裂纹的浮岛站太久会碎裂掉落，掉下去扣血并被气流托回，记得移动走位。第五章<b>「时空裂隙」</b>（终章）已开放：第 13 关裂隙回廊（破碎时空、漂浮时钟齿轮、紫黑裂隙）、第 14 关镜像迷宫（镜面地板、倒影）、第 15 关烬火之源，关底是最终 Boss<b>烬火之源·原初之焰</b>（火焰→冰霜→时空三形态切换招式）；新怪<b>时空撕裂者</b>瞬移闪现到玩家背后、<b>镜像骑士</b>复制玩家武器招式并格挡反击，净化目标 42→44→46 递增，第四章通关可直接进入，第五章细胞掉落更高。第五章有<b>专属惊喜机制</b>（不是换皮）：<b>时滞领域</b>——紫色区域内怪物和弹幕大幅变慢、玩家行动正常，进去收割；<b>镜像分身</b>——第 14 关影子分身在身后同步攻击（50% 伤害），站位决定分身位置；<b>裂隙传送门</b>——场上成对传送门，靠近只出现<b>「传送」互动键</b>，玩家主动点才传到另一端绕背；<b>怪物和 Boss 永不被传送</b>，Boss 战期间传送门禁用并隐藏，掉落在门边时拾取键优先、捡完才出传送键，传送后短暂无敌且落点避开怪群、不会连环传送；<b>时间回溯碎片</b>——拾取键拾取充能，受伤自动回到 3 秒前的位置与血量，触发后 20 秒冷却。击杀原初之焰爆 120 颗细胞并进入全屏通关结算（总时间/击杀/细胞/突变明珠构筑展示）。每关随机刷 <b>1–2 只精英怪</b>（体型放大 1.5 倍、金色描边 + 头顶「精英」标记、血量 4 倍、多一个专属招式如冲锋/三连喷，但攻击更稀疏、前摇更长），击破必掉<b>大量细胞 + 回血 + 一把带词条的随机武器</b>；Boss 必掉、普通怪小概率掉武器箱，光柱标记；<b>掉落绝不自动拾取</b>——走近只在右侧按键区上方出现<b>「拾取」按键</b>（带掉落武器名与稀有度颜色），主动点拾取键才弹出当前 vs 掉落对比卡（稀有度 / 词条 / 伤害加成），点大按钮<b>「拾取替换」</b>才换，点<b>「不要」</b>或走开保留当前武器；不点拾取键就什么都不发生，走过去走回来也不会反复弹窗，离开掉落范围拾取键自动消失。换下的旧武器留在地上可再捡回，对比卡非模态不暂停、不挡地面战斗。史诗掉落是金紫双层粗光柱 + 粒子环绕 + 地面光圈脉动，拾取后武器本体发光描边、挥砍带专属拖尾（重剑火焰拖尾 / 双刃紫色残影 / 长矛绿色光芒 / 巨镰冥月紫白 / 拳套烬红金）、命中额外粒子爆发，HUD 武器图标带金紫流光边框；稀有只有轻微蓝光，普通无特效，三档一眼能分。词条武器分<b>普通 / 稀有 / 史诗</b>三档（灰 / 蓝 / 紫），如烬火重剑·爆裂（击杀爆炸）、瘴雾双刃·疾风（攻速再升）、苔心长矛·汲取（回血翻倍）、冥月巨镰·收割（击杀冥月新星）、烬拳拳套·连打（出拳更快），替换当前武器跨关保留到死亡或手动换武器为止，HUD 显示武器名 + 词条，收集进度记入菜单里的<b>武器图鉴</b>（5 武器 × 3 词条 × 3 稀有度 = 45 格）。永久成长 + 存档：细胞跨局存入永久钱包，死亡也不清零；游戏画面右上角<b>烬火祭坛</b>按钮点开有五条升级线（烬心生命 / 锋芒攻击 / 疾影翻滚 / 丰饶掉落 / 重燃复活），用细胞逐级强化、立即生效；进度自动存档，刷新或关掉重开都在。<b>肉鸽变化系统</b>已全套实装：每过一关（进传送门前 / Boss 掉落选完后）弹出<b>突变三选一</b>（25 个突变池：暴击、吸血、翻滚伤害、技能冷却、移速、双倍细胞、受击爆发、击杀回血、空中连段、护盾、火焰/冰霜/毒素附魔、连锁闪电、吸血鬼、狂战士、影分身、冰冻领域、爆炸尸体、双倍技能、巨人杀手、疾风步、细胞磁铁等，可叠层组合，本局有效、跨关保留、死亡清空，HUD 血条下显示已选突变图标）；每关 65% 概率出现<b>随机事件</b>（事件祭坛献血换伤害/献细胞疗伤/免费祈祷、流浪商人用细胞买药/武器/明珠、诅咒宝箱怪变强但掉落翻倍或净化拿细胞，靠近出「互动」键、主动点才抉择、可离开不选）；每关随机 1 个<b>关卡词缀</b>（狂暴之月、丰饶之雨、迷雾、烬火之风、霜冻领域、金色时刻、雷暴、明珠潮汐，进关横幅提示、HUD 常驻）；深海明珠扩展为全章节<b>五色明珠</b>（电弧连锁/火焰新星/冰冻光环/疾风加速/金身格挡，拾取后<b>本局永久装备</b>、跨关保留、死亡/结算清空，不同颜色可同时装备叠加，集齐五色激活套装加成全伤害 +15%、移速 +8%；普通怪不掉，精英/Boss/宝箱小概率掉且只掉未装备的颜色，集齐后掉落改爆大量细胞；拾取键主动拾取，HUD 显示已装备明珠图标、无倒计时）；精英怪带<b>随机词缀</b>（分裂/爆炸/护盾/疾风，头顶显示）。变化以惊喜与 Build 组合为主，怪物基础数值与出手频率不变，难度保持割草爽感。</p>
+  <p class="lead">横版 2D 像素战斗闯关（安卓横屏）。第 1 关清剿地牢、净化 <b>20</b> 只怪开传送门；到门边点<b>「传送」键</b>进入第 2 关（传送门绝不自动传送，见下）；<b>毒瘴沼泽</b>：新场景、新平台、新怪「毒囊喷吐者」，净化 <b>16</b> 只后小 Boss<b>瘴源巢母</b>现身——横扫、跳砸冲击波、召唤小怪三招，前摇长、间隙大，打法依旧是割草爽感，不是魂系苦战。攻击已分<b>基础攻击</b>与<b>技能攻击</b>（技能键带冷却显示），且<b>五把武器的基础连段本身完全不同</b>：红·烬火重剑是三段重劈（横扫重斩→过顶下劈→旋身大回环，慢、顿帧震屏最强）；紫·瘴雾双刃是五段交替快划（左划→右划→交叉双切→左划→双切收尾，快、贴身突进、X形细刀光）；绿·苔心长矛是三段远距刺击（直刺→斜上挑刺→回马枪，细长判定、保持距离、直线枪芒）；紫·冥月巨镰是巨大镰刀大范围横扫（巨月牙横扫→回旋镰舞360°→跳劈砸地裂波，范围全武器最大、节奏慢于双刃快于重剑）；红·烬拳拳套是超近身五连快拳（左右直拳→勾拳→摆拳→升龙拳挑飞，攻速全武器最快、位移极小、拳影连闪）。空中与翻滚攻击也随武器变：双刃空中连划/穿身划、长矛斜下刺/后跳刺、重剑空中砸/翻滚长剑气（原地挥剑放大型月牙剑气穿透前方半屏）、巨镰空中旋转镰刀/翻滚回旋收割（360°横扫聚怪）、拳套空中下砸拳/翻滚烬爆拳（翻滚后攻击周围爆炸）。技能同样随武器替换：巨镰地面冥月斩（巨大月牙穿透全屏）、空中/双击死神旋风（持续旋转范围伤害）；拳套地面百裂拳（原地连打多段）、空中/双击升龙破（冲天上挑）。技能键不新增，两个技能的效果随武器替换；暂停时在画面内「菜单」里也能随时换武器。移动是<b>浮动摇杆</b>：左半屏任意位置落指即在拇指下生成摇杆（左下淡圈是默认提示位），轻推慢走、推满快跑，松手消失停步；右手按键视觉面缩小、平时半透明、闲置几秒还会再淡出，不挡画面，但触摸热区保持大圆、不用瞄准。本阶段新增<b>第 3 关「熔火回廊」+ 第一章 Boss「烬炉守望者」</b>：橙红熔岩、黑曜石柱、火星飘浮，与地牢、沼泽一眼分开；新怪<b>烬甲卫</b>正面举盾（打盾火花四溅、伤害减半），翻滚绕背、重剑大回环、双刃影袭、长矛回马枪都能绕盾；守望者体型大于瘴源巢母，巨锤砸地双向冲击波、熔火喷吐扇形火焰、半血召唤烬甲卫三招，前摇闪红 ≥0.8 秒、招后大硬直。第二章<b>「霜烬雪原」</b>已开放：第 4 关雪原哨站（冰面平台、雪松、寒风）、第 5 关冰封矿坑（冰晶矿洞、垂冰）、第 6 关霜烬王座，关底是冰火双属性 Boss<b>霜烬女王</b>（冰锥雨落点预警、霜火横扫、半血召唤+冰面滑移）；新怪<b>冰原狼</b>快速扑咬、<b>霜巫</b>远程冰锥，仍是低血割草、低频长前摇。第三章<b>「深渊沉船」</b>已开放：第 7 关沉船甲板（深海蓝绿、破船桅杆、气泡光柱）、第 8 关珊瑚墓穴（发光珊瑚、沉船宝箱、幽灵水母）、第 9 关深渊王座，关底是 Boss<b>深渊海妖女王</b>（海啸横扫、漩涡吸附+水柱、半血召唤毒刺水母群）；新怪<b>深海猎手</b>快速突进撕咬、<b>毒刺水母</b>漂浮远程毒刺，净化目标 30→32→34 递增，仍是低血割草、低频长前摇、同时出手受令牌限制，第三章细胞掉落更高。第三章有<b>专属惊喜机制</b>（不是换皮）：<b>潮汐涨落</b>——第 7/8 关周期性涨潮（气泡+音效预警 2.2 秒），水位淹没地面与低平台，水中移动变慢但浮力让跳跃更高、下落更缓，退潮恢复；<b>洋流带</b>——标注箭头的海流区把玩家和怪物一起推向一侧，顺流攻击位移更远、逆流略短；<b>宝箱怪</b>——第 8 关沉船宝箱有真有假，假的靠近张口咬人，击杀必掉好武器+大量细胞，真宝箱开出细胞（偶有武器）；<b>发光水母灯</b>——精英怪小概率掉「明珠」，拾取后本局永久生效——如电弧明珠让攻击带电弧连锁、自动跳向附近敌人；<b>深海猎手潜行</b>——潜入水下只露背鳍巡游，靠近才水花预警跃出撕咬；<b>海妖女王半血二阶段</b>——场地涨潮、召唤升级（上限 4 只混入潜行猎手），第三招变全屏海啸波浪横扫全场，跳跃/翻滚/上高台躲。机制以变化和惊喜为主，怪物数值与出手频率不变，难度维持原水平。第四章<b>「天空遗迹」</b>已开放：第 10 关浮岛回廊（云海浮岛、断桥、风车遗迹）、第 11 关雷暴天穹（乌云闪电、避雷针塔）、第 12 关苍穹王座，关底是 Boss<b>苍穹雷皇</b>（雷霆万钧全屏落雷圈、俯冲连抓、半血重力反转+召唤猎手）；新怪<b>苍穹猎手</b>空中盘旋俯冲抓取、<b>雷霆祭司</b>召唤落雷圈，净化目标 36→38→40 递增，第三章通关可直接进入，第四章细胞掉落更高。第四章有<b>专属惊喜机制</b>（不是换皮）：<b>重力反转区</b>——紫金光幕标注的区域，走进去重力立刻翻转，你和怪物一起贴到天花板上战斗，再次走进光幕区恢复；<b>上升气流</b>——风柱把你吹上高台，借风空中攻击伤害强化；<b>雷暴落雷</b>——第 11 关周期落雷（地面金圈预警），劈中怪物大伤害、劈中你扣血，站到怪群边引雷劈怪；<b>浮岛崩塌</b>——带裂纹的浮岛站太久会碎裂掉落，掉下去扣血并被气流托回，记得移动走位。第五章<b>「时空裂隙」</b>（终章）已开放：第 13 关裂隙回廊（破碎时空、漂浮时钟齿轮、紫黑裂隙）、第 14 关镜像迷宫（镜面地板、倒影）、第 15 关烬火之源，关底是最终 Boss<b>烬火之源·原初之焰</b>（火焰→冰霜→时空三形态切换招式）；新怪<b>时空撕裂者</b>瞬移闪现到玩家背后、<b>镜像骑士</b>复制玩家武器招式并格挡反击，净化目标 42→44→46 递增，第四章通关可直接进入，第五章细胞掉落更高。第五章有<b>专属惊喜机制</b>（不是换皮）：<b>时滞领域</b>——紫色区域内怪物和弹幕大幅变慢、玩家行动正常，进去收割；<b>镜像分身</b>——第 14 关影子分身在身后同步攻击（50% 伤害），站位决定分身位置；<b>裂隙传送门</b>——场上成对传送门，靠近只出现<b>「传送」互动键</b>，玩家主动点才传到另一端绕背；<b>怪物和 Boss 永不被传送</b>，Boss 战期间传送门禁用并隐藏，掉落在门边时拾取键优先、捡完才出传送键，传送后短暂无敌且落点避开怪群、不会连环传送；<b>时间回溯碎片</b>——拾取键拾取充能，受伤自动回到 3 秒前的位置与血量，触发后 20 秒冷却。击杀原初之焰爆 120 颗细胞并进入全屏通关结算（总时间/击杀/细胞/突变明珠构筑展示）。每关随机刷 <b>1–2 只精英怪</b>（体型放大 1.5 倍、金色描边 + 头顶「精英」标记、血量 4 倍、多一个专属招式如冲锋/三连喷，但攻击更稀疏、前摇更长），击破必掉<b>大量细胞 + 回血 + 一把带词条的随机武器</b>；Boss 必掉、普通怪小概率掉武器箱，光柱标记；<b>掉落绝不自动拾取</b>——走近只在右侧按键区上方出现<b>「拾取」按键</b>（带掉落武器名与稀有度颜色），主动点拾取键才弹出当前 vs 掉落对比卡（稀有度 / 词条 / 伤害加成），<b>哪把强一眼看箭头</b>：掉落综合战力（稀有度+伤害加成+词条档位）高于当前时，地面名牌、拾取键与对比卡掉落侧都标<b style="color:#2E9E5B">绿色 ▲ 更强·推荐换</b>，低于标<b style="color:#D6453A">红色 ▼ 更弱·不如当前</b>，同档标<b style="color:#B8860B">黄色 ＝ 强度接近·看手感选</b>，对比卡还逐项标稀有度/伤害/词条的升降小箭头与战力分；点大按钮<b>「拾取替换」</b>才换，点<b>「不要」</b>或走开保留当前武器；不点拾取键就什么都不发生，走过去走回来也不会反复弹窗，离开掉落范围拾取键自动消失。换下的旧武器留在地上可再捡回，对比卡非模态不暂停、不挡地面战斗。史诗掉落是金紫双层粗光柱 + 粒子环绕 + 地面光圈脉动，拾取后武器本体发光描边、挥砍带专属拖尾（重剑火焰拖尾 / 双刃紫色残影 / 长矛绿色光芒 / 巨镰冥月紫白 / 拳套烬红金）、命中额外粒子爆发，HUD 武器图标带金紫流光边框；稀有只有轻微蓝光，普通无特效，三档一眼能分。词条武器分<b>普通 / 稀有 / 史诗</b>三档（灰 / 蓝 / 紫），如烬火重剑·爆裂（击杀爆炸）、瘴雾双刃·疾风（攻速再升）、苔心长矛·汲取（回血翻倍）、冥月巨镰·收割（击杀冥月新星）、烬拳拳套·连打（出拳更快），替换当前武器跨关保留到死亡或手动换武器为止，HUD 显示武器名 + 词条，收集进度记入菜单里的<b>武器图鉴</b>（5 武器 × 3 词条 × 3 稀有度 = 45 格）。永久成长 + 存档：细胞跨局存入永久钱包，死亡也不清零；游戏画面右上角<b>烬火祭坛</b>按钮点开有五条升级线（烬心生命 / 锋芒攻击 / 疾影翻滚 / 丰饶掉落 / 重燃复活），用细胞逐级强化、立即生效；进度自动存档，刷新或关掉重开都在。<b>肉鸽变化系统</b>已全套实装：每过一关（进传送门前 / Boss 掉落选完后）弹出<b>突变三选一</b>（25 个突变池：暴击、吸血、翻滚伤害、技能冷却、移速、双倍细胞、受击爆发、击杀回血、空中连段、护盾、火焰/冰霜/毒素附魔、连锁闪电、吸血鬼、狂战士、影分身、冰冻领域、爆炸尸体、双倍技能、巨人杀手、疾风步、细胞磁铁等，可叠层组合，本局有效、跨关保留、死亡清空，HUD 血条下显示已选突变图标）；每关 65% 概率出现<b>随机事件</b>（事件祭坛献血换伤害/献细胞疗伤/免费祈祷、流浪商人用细胞买药/武器/明珠、诅咒宝箱怪变强但掉落翻倍或净化拿细胞，靠近出「互动」键、主动点才抉择、可离开不选）；每关随机 1 个<b>关卡词缀</b>（狂暴之月、丰饶之雨、迷雾、烬火之风、霜冻领域、金色时刻、雷暴、明珠潮汐，进关横幅提示、HUD 常驻）；深海明珠扩展为全章节<b>五色明珠</b>（电弧连锁/火焰新星/冰冻光环/疾风加速/金身格挡，拾取后<b>本局永久装备</b>、跨关保留、死亡/结算清空，不同颜色可同时装备叠加，集齐五色激活套装加成全伤害 +15%、移速 +8%；普通怪不掉，精英/Boss/宝箱小概率掉且只掉未装备的颜色，集齐后掉落改爆大量细胞；拾取键主动拾取，HUD 显示已装备明珠图标、无倒计时）；精英怪带<b>随机词缀</b>（分裂/爆炸/护盾/疾风，头顶显示）。变化以惊喜与 Build 组合为主，怪物基础数值与出手频率不变，难度保持割草爽感。</p>
   <p class="rotate-tip">点游戏画面右上角的 <b>「横屏」</b>按钮，然后把手机横过来，就能满屏横版玩。这个 App 里页面没法自动旋转，用横屏按钮就行；不想用也可以直接竖屏玩，两侧悬浮按钮就是操作键。</p>
 
 
@@ -2605,6 +2638,26 @@ window.drawWeaponIcon=function(cv,id){
     return {name:weaponFullName(wid,aff), rarName:rar.name, color:rar.color, dmgPct:pct,
       meta:rar.name+' · 伤害 +'+pct+'%'+(d? ' · 「'+d.name+'」' : ' · 无词条'),
       desc: d? d.desc+'（'+affixStrengthText(d,aff.rarity)+'）' : WEAPONS[wid].school+' · 基础武器，无词条加成'};
+  }
+  /* 综合战力评分（只比强度不比流派）：基础武器 100；词条武器 = 100×稀有度伤害倍率 + 词条档位分
+     （普通 +8 / 稀有 +16 / 史诗 +26）。五把基础武器清怪效率刻意做平、同档词条强度接近，
+     所以同档判「＝强度接近·看手感」，跨档才给绿▲/红▼，不误导玩家哪把基础武器天生更强 */
+  function weaponPowerScore(aff){
+    if(!aff || !aff.affix || aff.rarity<0) return 100;
+    return Math.round(100*RARITIES[aff.rarity].dmg + [8,16,26][aff.rarity]);
+  }
+  function weaponCompareVerdict(dropAff){
+    var cur=currentWeaponAff();
+    var cs=weaponPowerScore(cur), ds=weaponPowerScore(dropAff), diff=ds-cs;
+    var kind= diff>=5? 'up' : (diff<=-5? 'down' : 'eq');
+    return {kind:kind, curScore:cs, dropScore:ds, diff:diff,
+      arrow: kind==='up'? '▲' : (kind==='down'? '▼' : '＝'),
+      label: kind==='up'? '更强 · 推荐换' : (kind==='down'? '更弱 · 不如当前' : '强度接近 · 看手感选')};
+  }
+  function cmpMark(dropVal,curVal){ /* 逐项升降小箭头 */
+    if(dropVal>curVal) return {arrow:'▲',cls:'cmp-up'};
+    if(dropVal<curVal) return {arrow:'▼',cls:'cmp-down'};
+    return {arrow:'＝',cls:'cmp-eq'};
   }
   function currentWeaponAff(){ return runAffix? {weapon:weaponId,affix:runAffix.affix,rarity:runAffix.rarity} : {weapon:weaponId,affix:null,rarity:-1}; }
   function wieldRarity(){ return runAffix? runAffix.rarity : -1; }
@@ -7355,6 +7408,17 @@ window.drawWeaponIcon=function(cv,id){
       var labelY=bobY-(tier===2?42:36);
       ctx.strokeText(label,dr.x,labelY);
       ctx.fillStyle= tier===2? '#FFD98A' : rar.color; ctx.fillText(label,dr.x,labelY);
+      /* 名牌左侧强度箭头：绿▲比当前强（放大发光+上下浮动）/ 红▼更弱 / 黄＝同档，远远就能判断捡不捡 */
+      var vd0=weaponCompareVerdict(dr.aff);
+      var labelW=ctx.measureText(label).width;
+      ctx.font='900 '+(vd0.kind==='up'?21:16)+'px sans-serif';
+      var vax=dr.x-labelW/2-15, vay=labelY+(vd0.kind==='up'? Math.sin(time*5.2+dr.x)*2.5 : 0);
+      if(vd0.kind==='up'){ ctx.shadowBlur=12; ctx.shadowColor='rgba(61,255,122,.95)'; }
+      ctx.lineWidth=4; ctx.strokeStyle='rgba(8,10,14,0.9)';
+      ctx.strokeText(vd0.arrow,vax,vay);
+      ctx.fillStyle= vd0.kind==='up'? '#3DFF7A' : (vd0.kind==='down'? '#FF5A4E' : '#FFC857');
+      ctx.fillText(vd0.arrow,vax,vay);
+      ctx.shadowBlur=0;
       if(dr===nearDrop || dr===openDrop){ /* 拾取键指向的掉落：名牌上方金色指示三角上下跳 */
         var ty=labelY-16+Math.sin(time*6)*4;
         R(dr.x-7,ty,14,4,'#FFC857'); R(dr.x-4,ty+4,8,4,'#FFC857'); R(dr.x-2,ty+8,4,4,'#FFF3B0');
@@ -8337,7 +8401,9 @@ window.drawWeaponIcon=function(cv,id){
       pickupTitleEl=document.getElementById('pickupTitle'),
       pickupCurName=document.getElementById('pickupCurName'), pickupCurMeta=document.getElementById('pickupCurMeta'), pickupCurDesc=document.getElementById('pickupCurDesc'),
       pickupDropName=document.getElementById('pickupDropName'), pickupDropMeta=document.getElementById('pickupDropMeta'), pickupDropDesc=document.getElementById('pickupDropDesc');
-  var pickupBtnEl=document.getElementById('pickupBtn'), pickupBtnName=document.getElementById('pickupBtnName');
+  var pickupBtnEl=document.getElementById('pickupBtn'), pickupBtnName=document.getElementById('pickupBtnName'),
+      pickupBtnArrow=document.getElementById('pickupBtnArrow'),
+      pickupVerdictEl=document.getElementById('pickupVerdict'), pickupVerdictBadge=document.getElementById('pickupVerdictBadge');
   var pickupSig='', pickupBtnSig='';
   function syncPickupPrompt(force){
     if(!pickupEl) return;
@@ -8389,9 +8455,10 @@ window.drawWeaponIcon=function(cv,id){
         if(pickupBtnSig!==''){ pickupBtnSig=''; pickupBtnEl.classList.remove('show','epic','rare');
           pickupBtnEl.setAttribute('aria-hidden','true'); pickupBtnEl.setAttribute('tabindex','-1'); }
       }else{
-        var label, name, color, tierCls='';
+        var label, name, color, tierCls='', btnVerdict=null;
         if(cand.kind==='drop'){
           var bi=weaponCompareInfo(cand.ref.aff.weapon,cand.ref.aff);
+          btnVerdict=weaponCompareVerdict(cand.ref.aff); /* 拾取键上先标绿▲/红▼/黄＝，不用点开就知道强弱 */
           label='拾取';
           name=(cand.ref.aff.rarity>=2?'★ ':'')+bi.name+(cand.ref.aff.rarity>=2?' ★':'');
           color= cand.ref.aff.rarity>=2? '#FFD98A' : bi.color;
@@ -8409,25 +8476,30 @@ window.drawWeaponIcon=function(cv,id){
           var ed=EVENT_DEFS[eventSpot.type];
           label='互动'; name=ed.name; color=ed.color; tierCls= eventSpot.type==='curse'? 'epic' : 'rare';
         }
-        var bsig=cand.kind+'|'+name+'|'+(cand.kind==='drop'? cand.ref.x : (cand.kind==='pearl'? cand.ref.x+'/'+cand.ref.type : (cand.kind==='shard'? cand.ref.x : (cand.kind==='portal'? (cand.ref.exit?'exit':cand.ref.from) : eventSpot.x+'/'+eventSpot.type))));
+        var bsig=cand.kind+'|'+name+'|'+(btnVerdict? btnVerdict.kind+btnVerdict.diff : '')+'|'+(cand.kind==='drop'? cand.ref.x : (cand.kind==='pearl'? cand.ref.x+'/'+cand.ref.type : (cand.kind==='shard'? cand.ref.x : (cand.kind==='portal'? (cand.ref.exit?'exit':cand.ref.from) : eventSpot.x+'/'+eventSpot.type))));
         if(force || bsig!==pickupBtnSig || !pickupBtnEl.classList.contains('show')){
           pickupBtnSig=bsig;
           var lbl=document.getElementById('pickupBtnLabel');
           if(lbl) lbl.textContent=label;
           pickupBtnName.textContent=name;
           pickupBtnName.style.color=color;
+          if(pickupBtnArrow){
+            pickupBtnArrow.textContent= btnVerdict? btnVerdict.arrow : '';
+            pickupBtnArrow.className='pickupbtn-arrow'+(btnVerdict? ' '+btnVerdict.kind : '');
+            pickupBtnArrow.style.display= btnVerdict? '' : 'none';
+          }
           pickupBtnEl.style.setProperty('--rar',color);
           pickupBtnEl.classList.toggle('epic',tierCls==='epic');
           pickupBtnEl.classList.toggle('rare',tierCls==='rare');
           pickupBtnEl.classList.add('show');
-          pickupBtnEl.setAttribute('aria-label',label+'：'+name+'（主动点才生效）');
+          pickupBtnEl.setAttribute('aria-label',label+'：'+name+(btnVerdict? '（'+btnVerdict.label+'，战力 '+btnVerdict.curScore+' → '+btnVerdict.dropScore+'）' : '')+'（主动点才生效）');
           pickupBtnEl.setAttribute('aria-hidden','false'); pickupBtnEl.setAttribute('tabindex','0');
         }
       }
     }
     /* 对比卡：只在玩家点过拾取键（openDrop）时显示 */
     if(!openDrop){
-      if(pickupSig!==''){ pickupSig=''; pickupEl.classList.remove('show','epic','rare'); pickupEl.setAttribute('aria-hidden','true'); }
+      if(pickupSig!==''){ pickupSig=''; pickupEl.classList.remove('show','epic','rare','better','worse','even'); pickupEl.setAttribute('aria-hidden','true'); }
       return;
     }
     var cur=currentWeaponAff();
@@ -8445,6 +8517,28 @@ window.drawWeaponIcon=function(cv,id){
     pickupDropName.style.color= openDrop.aff.rarity>=2? '#FFD98A' : di.color;
     pickupDropMeta.textContent=di.meta+(dd>0? ' · 加成高 '+dd+'%' : (dd<0? ' · 加成低 '+(-dd)+'%' : ' · 加成相同'));
     pickupDropDesc.textContent=di.desc;
+    /* 综合判定：大箭头徽标 + 战力分 + 稀有度/伤害/词条逐项小箭头 */
+    var vd=weaponCompareVerdict(openDrop.aff);
+    var rarMark=cmpMark(openDrop.aff.rarity,cur.rarity);
+    var dmgMark=cmpMark(di.dmgPct,ci.dmgPct);
+    var affMark=cmpMark(openDrop.aff.affix? openDrop.aff.rarity+1 : 0, cur.affix? cur.rarity+1 : 0);
+    var dropAffixName= openDrop.aff.affix? '「'+(affixDef(openDrop.aff.weapon,openDrop.aff.affix)||{}).name+'」' : '无词条';
+    if(pickupVerdictBadge){
+      pickupVerdictBadge.textContent=vd.arrow+' '+vd.label;
+      pickupVerdictBadge.className='pickup-badge '+vd.kind;
+    }
+    if(pickupVerdictEl){
+      pickupVerdictEl.innerHTML=
+        '<span class="vbig cmp-'+vd.kind+'">'+vd.arrow+' '+vd.label+'</span>'
+        +'<span class="vscore">战力 '+vd.curScore+' → '+vd.dropScore
+        +(vd.diff>0? '（+'+vd.diff+'）' : (vd.diff<0? '（'+vd.diff+'）' : '（同档）'))+'</span>'
+        +'<span class="vchip">稀有度 '+di.rarName+' <span class="'+rarMark.cls+'">'+rarMark.arrow+'</span></span>'
+        +'<span class="vchip">伤害 +'+di.dmgPct+'% <span class="'+dmgMark.cls+'">'+dmgMark.arrow+'</span></span>'
+        +'<span class="vchip">词条 '+dropAffixName+' <span class="'+affMark.cls+'">'+affMark.arrow+'</span></span>';
+    }
+    pickupEl.classList.toggle('better',vd.kind==='up');
+    pickupEl.classList.toggle('worse',vd.kind==='down');
+    pickupEl.classList.toggle('even',vd.kind==='eq');
     pickupEl.style.setProperty('--rar',di.color);
     pickupEl.classList.toggle('epic',openDrop.aff.rarity>=2);
     pickupEl.classList.toggle('rare',openDrop.aff.rarity===1);
